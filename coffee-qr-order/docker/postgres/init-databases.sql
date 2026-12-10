@@ -1,0 +1,6 @@
+CREATE DATABASE menu_db;
+CREATE DATABASE order_db;
+CREATE DATABASE user_db;
+CREATE DATABASE table_db;
+CREATE DATABASE kitchen_db;
+

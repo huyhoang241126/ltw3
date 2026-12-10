@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <!-- Kế thừa Spring Boot: quản lý phiên bản các thư viện Spring chung -->
+    <parent>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-parent</artifactId>
+        <version>3.5.0</version>
+        <relativePath/>
+    </parent>
+
+    <groupId>com.coffeeqr</groupId>
+    <artifactId>coffee-qr-order</artifactId>
+    <version>1.0.0-SNAPSHOT</version>
+    <!-- pom: project này chỉ chứa module con, không đóng gói thành jar -->
+    <packaging>pom</packaging>
+
+    <!-- Các module trong hệ thống coffee-qr-order -->
+    <modules>
+        <module>discovery-server</module>
+        <module>config-server</module>
+        <module>api-gateway</module>
+        <module>table-service</module>
+        <module>menu-service</module>
+        <module>order-service</module>
+        <module>user-service</module>
+        <module>kitchen-service</module>
+    </modules>
+
+    <properties>
+        <!-- Khớp với máy (OpenJDK 21) -->
+        <java.version>21</java.version>
+        <!-- Phiên bản Spring Cloud tương thích Spring Boot 3.5.x -->
+        <spring-cloud.version>2025.0.0</spring-cloud.version>
+    </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <!-- BOM của Spring Cloud: quản lý phiên bản toàn bộ thư viện Spring Cloud -->
+            <dependency>
+                <groupId>org.springframework.cloud</groupId>
+                <artifactId>spring-cloud-dependencies</artifactId>
+                <version>${spring-cloud.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+</project>

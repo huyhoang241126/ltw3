@@ -1,0 +1,302 @@
+{
+  "info": {
+    "_postman_id": "c3d48e97-582b-410a-8dc7-04a1fdfb7903",
+    "name": "Lab 3 & Lab 4 - RabbitMQ Event-Driven & Docker Compose (coffee-qr-order)",
+    "description": "Postman Collection cho Lab 3 (RabbitMQ bất đồng bộ) & Lab 4 (Docker Compose + PostgreSQL Volume + OpenFeign).\n- Sinh viên: Trần Đinh Huy Hoàng (2124110144) & Dương Hoàng Sơn (2124110173)\n- Lớp: CCQ2411E | Môn: Lập trình Web (Microservice)\n\nCác cổng khi chạy Docker Compose:\n- api-gateway:      http://localhost:8080\n- menu-service:     qua API Gateway http://localhost:8080 (hỗ trợ scale & đổi port động)\n- order-service:    http://localhost:8082\n- user-service:     http://localhost:8083\n- kitchen-service:  http://localhost:8084\n- table-service:    http://localhost:8092\n- Eureka Dashboard: http://localhost:8761\n- RabbitMQ UI:      http://localhost:15672 (coffee / coffee_rabbit_pass)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "gateway_url",
+      "value": "http://localhost:8080",
+      "type": "string"
+    },
+    {
+      "key": "menu_url",
+      "value": "http://localhost:8080",
+      "type": "string"
+    },
+    {
+      "key": "order_url",
+      "value": "http://localhost:8082",
+      "type": "string"
+    },
+    {
+      "key": "user_url",
+      "value": "http://localhost:8083",
+      "type": "string"
+    },
+    {
+      "key": "kitchen_url",
+      "value": "http://localhost:8084",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Lab 3 & Lab 4 - Đặt hàng & Xử lý sự kiện RabbitMQ",
+      "item": [
+        {
+          "name": "1A. Đặt hàng thành công (POST /orders -> 201 Created & phát order.created)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{order_url}}/orders",
+              "host": [
+                "{{order_url}}"
+              ],
+              "path": [
+                "orders"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"user_id\": 1,\n  \"items\": [\n    {\n      \"product_id\": 1,\n      \"quantity\": 2,\n      \"note\": \"Ít đá\"\n    },\n    {\n      \"product_id\": 2,\n      \"quantity\": 1,\n      \"note\": \"Nhiều sữa\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 201 Created', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "pm.test('Total amount is 82000', function () {",
+                  "    pm.expect(pm.response.json().total_amount).to.eql(82000);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1B. Kiểm tra phiếu bếp đã tạo từ RabbitMQ (GET /kitchen/tickets)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{kitchen_url}}/kitchen/tickets",
+              "host": [
+                "{{kitchen_url}}"
+              ],
+              "path": [
+                "kitchen",
+                "tickets"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "1C. Kiểm tra danh sách sự kiện đã xử lý chống trùng (GET /kitchen/events)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{kitchen_url}}/kitchen/events",
+              "host": [
+                "{{kitchen_url}}"
+              ],
+              "path": [
+                "kitchen",
+                "events"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "1D. Bếp cập nhật trạng thái phiếu (PUT /kitchen/tickets/1/status)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{kitchen_url}}/kitchen/tickets/1/status",
+              "host": [
+                "{{kitchen_url}}"
+              ],
+              "path": [
+                "kitchen",
+                "tickets",
+                "1",
+                "status"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"PREPARING\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "2. Lab 4 - Kiểm thử qua API Gateway (8080)",
+      "item": [
+        {
+          "name": "2A. Xem thực đơn qua Gateway (GET :8080/products)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gateway_url}}/products",
+              "host": [
+                "{{gateway_url}}"
+              ],
+              "path": [
+                "products"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "2B. Đặt đơn qua Gateway (POST :8080/orders)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway_url}}/orders",
+              "host": [
+                "{{gateway_url}}"
+              ],
+              "path": [
+                "orders"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"user_id\": 2,\n  \"items\": [\n    {\n      \"product_id\": 3,\n      \"quantity\": 1\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "2C. Xem phiếu bếp qua Gateway (GET :8080/kitchen/tickets)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gateway_url}}/kitchen/tickets",
+              "host": [
+                "{{gateway_url}}"
+              ],
+              "path": [
+                "kitchen",
+                "tickets"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "3. Lab 4 - Kiểm chứng Volume DB & Service ngừng hoạt động (503)",
+      "item": [
+        {
+          "name": "3A. Xem danh sách đơn sau khi tạo lại container postgres (GET /orders)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{order_url}}/orders",
+              "host": [
+                "{{order_url}}"
+              ],
+              "path": [
+                "orders"
+              ]
+            },
+            "description": "Chạy sau lệnh: docker compose rm -sf postgres && docker compose up -d postgres (giữ Volume pg_data) để chứng minh dữ liệu không mất."
+          },
+          "response": []
+        },
+        {
+          "name": "3B. Đặt hàng khi tạm dừng menu-service (POST /orders -> 503 Service Unavailable)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{order_url}}/orders",
+              "host": [
+                "{{order_url}}"
+              ],
+              "path": [
+                "orders"
+              ]
+            },
+            "description": "Chạy sau khi dừng menu-service (docker compose stop menu-service) -> kỳ vọng 503 Service Unavailable.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"user_id\": 1,\n  \"items\": [\n    {\n      \"product_id\": 1,\n      \"quantity\": 1\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 503 when menu-service stopped', function () {",
+                  "    pm.response.to.have.status(503);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

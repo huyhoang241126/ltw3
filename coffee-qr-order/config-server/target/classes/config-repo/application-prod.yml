@@ -1,0 +1,4 @@
+# Profile prod: chỉ log mức INFO
+logging:
+  level:
+    com.coffeeqr: INFO

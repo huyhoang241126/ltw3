@@ -1,0 +1,23 @@
+server:
+  port: 8761                  # Cổng chuẩn của Eureka
+
+spring:
+  application:
+    name: discovery-server
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+eureka:
+  client:
+    # Eureka Server không tự đăng ký vào chính nó
+    register-with-eureka: false
+    fetch-registry: false
+  server:
+    # Giá trị rút ngắn phục vụ demo nhanh (không dùng nguyên cho môi trường production)
+    enable-self-preservation: false            # Mặc định: true
+    eviction-interval-timer-in-ms: 5000        # Mặc định: 60000 ms (60 giây)
+    response-cache-update-interval-ms: 5000    # Mặc định: 30000 ms (30 giây)

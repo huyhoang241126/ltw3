@@ -1,0 +1,83 @@
+# Cấu hình riêng của api-gateway, lấy qua config-server (tên file khớp spring.application.name)
+spring:
+  cloud:
+    loadbalancer:
+      cache:
+        # Mặc định: 35s - rút ngắn xuống 5s để Gateway cập nhật danh sách instance nhanh
+        ttl: 5s
+    gateway:
+      server:
+        webflux:
+          routes:
+            # 1. Định tuyến sang menu-service (:8081) qua Eureka LoadBalancer
+            - id: menu-service-api
+              uri: lb://menu-service
+              predicates:
+                - Path=/api/menu/**
+              filters:
+                - StripPrefix=2
+
+            - id: menu-service-direct
+              uri: lb://menu-service
+              predicates:
+                - Path=/products/**, /categories/**, /option-groups/**
+
+            # 2. Định tuyến sang order-service (:8082) qua Eureka LoadBalancer
+            - id: order-service-api
+              uri: lb://order-service
+              predicates:
+                - Path=/api/orders/**, /api/cart/**
+              filters:
+                - StripPrefix=1
+
+            - id: order-service-direct
+              uri: lb://order-service
+              predicates:
+                - Path=/orders/**, /cart/**
+
+            # 3. Định tuyến sang user-service (:8083) qua Eureka LoadBalancer
+            - id: user-service-api
+              uri: lb://user-service
+              predicates:
+                - Path=/api/users/**
+              filters:
+                - StripPrefix=1
+
+            - id: user-service-direct
+              uri: lb://user-service
+              predicates:
+                - Path=/users/**
+
+            # 4. Định tuyến sang kitchen-service (:8084) qua Eureka LoadBalancer
+            - id: kitchen-service-api
+              uri: lb://kitchen-service
+              predicates:
+                - Path=/api/kitchen/**
+              filters:
+                - StripPrefix=1
+
+            - id: kitchen-service-direct
+              uri: lb://kitchen-service
+              predicates:
+                - Path=/kitchen/**
+
+            # 5. Định tuyến sang table-service (:8092) qua Eureka LoadBalancer
+            - id: table-service-api
+              uri: lb://table-service
+              predicates:
+                - Path=/api/tables/**
+              filters:
+                - StripPrefix=1
+
+            - id: table-service-direct
+              uri: lb://table-service
+              predicates:
+                - Path=/tables/**
+
+            # 6. Route kiểm tra config-server (:8888)
+            - id: config-test
+              uri: lb://config-server
+              predicates:
+                - Path=/config/**
+              filters:
+                - StripPrefix=1

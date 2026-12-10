@@ -1,0 +1,4 @@
+# Profile dev: log chi tiết để dễ debug
+logging:
+  level:
+    com.coffeeqr: DEBUG

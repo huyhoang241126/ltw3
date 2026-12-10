@@ -1,0 +1,15 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: api-gateway
+  config:
+    # Lấy cấu hình từ config-server. Nếu config-server chưa chạy, gateway sẽ dừng ngay
+    import: "configserver:${CONFIG_SERVER_URL:http://localhost:8888}"
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

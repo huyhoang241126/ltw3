@@ -1,0 +1,18 @@
+# Profile chạy lẻ trên máy không cần Eureka Server (dùng SimpleDiscoveryClient)
+eureka:
+  client:
+    enabled: false
+
+spring:
+  cloud:
+    discovery:
+      client:
+        simple:
+          instances:
+            menu-service:
+              - uri: http://localhost:8081
+            user-service:
+              - uri: http://localhost:8083
+            table-service:
+              - uri: http://localhost:8092
+

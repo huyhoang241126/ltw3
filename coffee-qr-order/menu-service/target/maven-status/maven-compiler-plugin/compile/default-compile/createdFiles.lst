@@ -1,0 +1,8 @@
+com/coffeeqr/menu/MenuDataSeeder.class
+com/coffeeqr/menu/MenuController.class
+com/coffeeqr/menu/Product.class
+com/coffeeqr/menu/CategoryRepository.class
+com/coffeeqr/menu/Category.class
+com/coffeeqr/menu/InstanceIdHeaderFilter.class
+com/coffeeqr/menu/ProductRepository.class
+com/coffeeqr/menu/MenuServiceApplication.class

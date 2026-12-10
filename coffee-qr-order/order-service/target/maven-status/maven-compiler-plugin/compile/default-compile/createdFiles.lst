@@ -1,0 +1,17 @@
+com/coffeeqr/order/MenuClient.class
+com/coffeeqr/order/MenuClient$ProductDto.class
+com/coffeeqr/order/OrderItem.class
+com/coffeeqr/order/OrderServiceApplication.class
+com/coffeeqr/order/CartItem.class
+com/coffeeqr/order/Order.class
+com/coffeeqr/order/RabbitMQConfig.class
+com/coffeeqr/order/CartItemRepository.class
+com/coffeeqr/order/OrderCreatedEvent.class
+com/coffeeqr/order/TableClient.class
+com/coffeeqr/order/UserClient.class
+com/coffeeqr/order/UserClient$UserDto.class
+com/coffeeqr/order/OrderController$CreateOrderRequest.class
+com/coffeeqr/order/OrderController$OrderItemRequest.class
+com/coffeeqr/order/OrderController.class
+com/coffeeqr/order/OrderCreatedEvent$ItemDto.class
+com/coffeeqr/order/OrderRepository.class

@@ -1,0 +1,34 @@
+server:
+  port: 8888
+
+spring:
+  application:
+    name: config-server
+  profiles:
+    # Chế độ native: đọc file từ classpath, không dùng Git
+    active: native
+  cloud:
+    config:
+      server:
+        native:
+          # Thư mục chứa cấu hình của các service, nằm trong classpath
+          search-locations: classpath:/config-repo
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+eureka:
+  instance:
+    prefer-ip-address: true
+    instance-id: ${spring.application.name}:${spring.cloud.client.ip-address}:${server.port}
+    # Giá trị rút ngắn để demo (mặc định production: 30s và 90s)
+    lease-renewal-interval-in-seconds: 5
+    lease-expiration-duration-in-seconds: 15
+  client:
+    # Giá trị rút ngắn để demo (mặc định production: 30s)
+    registry-fetch-interval-seconds: 5
+    service-url:
+      defaultZone: ${EUREKA_DEFAULT_ZONE:http://localhost:8761/eureka/}
