@@ -1,7 +1,6 @@
 package com.coffeeqr.table;
 
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -28,14 +27,10 @@ public class TableController {
     }
 
     @GetMapping("/tables/{id}")
-    public ResponseEntity<?> getTableById(@PathVariable Long id) {
-        Optional<DiningTable> tableOpt = tableRepository.findById(id);
-        if (tableOpt.isEmpty()) {
-            ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, "Không tìm thấy bàn với id = " + id);
-            pd.setTitle("Table Not Found");
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(pd);
-        }
-        DiningTable table = tableOpt.get();
+    public ResponseEntity<Map<String, Object>> getTableById(@PathVariable Long id) {
+        DiningTable table = tableRepository.findById(id)
+                .orElseThrow(() -> new ApiException(
+                        HttpStatus.NOT_FOUND, "Table Not Found", "Không tìm thấy bàn với id = " + id));
         Optional<TableSession> activeSession = sessionRepository.findFirstByTableIdAndStatus(id, "ACTIVE");
         return ResponseEntity.ok(Map.of(
                 "id", table.getId(),
@@ -49,7 +44,11 @@ public class TableController {
 
     @PostMapping("/tables")
     public ResponseEntity<DiningTable> createTable(@RequestBody DiningTable req) {
+        if (req.getCode() == null || req.getCode().isBlank()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Invalid Table Code", "Mã bàn (code) không được để trống");
+        }
         req.setId(null);
+        req.setCode(req.getCode().trim());
         if (req.getQrSecret() == null || req.getQrSecret().isBlank()) {
             req.setQrSecret("qr-" + UUID.randomUUID().toString().substring(0, 8));
         }
@@ -62,25 +61,34 @@ public class TableController {
         return ResponseEntity.status(HttpStatus.CREATED).body(tableRepository.save(req));
     }
 
-    // Khách quét QR mở phiên bàn
+    // Khách quét QR mở phiên bàn: bắt buộc qr_secret, trả thêm mã bàn (code)
     @PostMapping("/tables/{id}/open-session")
-    public ResponseEntity<?> openSession(@PathVariable Long id, @RequestBody(required = false) Map<String, String> body) {
-        Optional<DiningTable> tableOpt = tableRepository.findById(id);
-        if (tableOpt.isEmpty()) {
-            ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, "Không tìm thấy bàn id = " + id);
-            pd.setTitle("Table Not Found");
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(pd);
+    public ResponseEntity<TableSession> openSession(@PathVariable Long id,
+                                                    @RequestBody(required = false) Map<String, String> body) {
+        DiningTable table = tableRepository.findById(id)
+                .orElseThrow(() -> new ApiException(
+                        HttpStatus.NOT_FOUND, "Table Not Found", "Không tìm thấy bàn id = " + id));
+
+        String providedSecret = null;
+        if (body != null) {
+            providedSecret = body.get("qr_secret") != null ? body.get("qr_secret") : body.get("qrSecret");
         }
-        DiningTable table = tableOpt.get();
-        if (body != null && body.containsKey("qr_secret") && !table.getQrSecret().equals(body.get("qr_secret"))) {
-            ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, "Mã qr_secret không hợp lệ cho bàn " + table.getCode());
-            pd.setTitle("Invalid QR Secret");
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(pd);
+        if (providedSecret == null || providedSecret.isBlank()) {
+            throw new ApiException(
+                    HttpStatus.BAD_REQUEST, "Missing QR Secret", "Thiếu hoặc rỗng mã qr_secret khi mở phiên bàn");
+        }
+        if (!table.getQrSecret().equals(providedSecret)) {
+            throw new ApiException(
+                    HttpStatus.FORBIDDEN,
+                    "Invalid QR Secret",
+                    "Mã qr_secret không hợp lệ cho bàn " + table.getCode());
         }
 
         Optional<TableSession> existing = sessionRepository.findFirstByTableIdAndStatus(id, "ACTIVE");
         if (existing.isPresent()) {
-            return ResponseEntity.ok(existing.get());
+            TableSession current = existing.get();
+            current.setCode(table.getCode());
+            return ResponseEntity.ok(current);
         }
 
         table.setStatus("SERVING");
@@ -90,19 +98,17 @@ public class TableController {
         session.setTableId(id);
         session.setStatus("ACTIVE");
         session.setOpenedAt(LocalDateTime.now());
-        return ResponseEntity.status(HttpStatus.CREATED).body(sessionRepository.save(session));
+        TableSession saved = sessionRepository.save(session);
+        saved.setCode(table.getCode());
+        return ResponseEntity.status(HttpStatus.CREATED).body(saved);
     }
 
     // Đóng phiên bàn
     @PostMapping("/tables/{id}/close-session")
-    public ResponseEntity<?> closeSession(@PathVariable Long id) {
-        Optional<DiningTable> tableOpt = tableRepository.findById(id);
-        if (tableOpt.isEmpty()) {
-            ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, "Không tìm thấy bàn id = " + id);
-            pd.setTitle("Table Not Found");
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(pd);
-        }
-        DiningTable table = tableOpt.get();
+    public ResponseEntity<Map<String, Object>> closeSession(@PathVariable Long id) {
+        DiningTable table = tableRepository.findById(id)
+                .orElseThrow(() -> new ApiException(
+                        HttpStatus.NOT_FOUND, "Table Not Found", "Không tìm thấy bàn id = " + id));
         table.setStatus("EMPTY");
         tableRepository.save(table);
 
@@ -120,4 +126,3 @@ public class TableController {
         ));
     }
 }
-

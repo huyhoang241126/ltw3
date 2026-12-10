@@ -1,5 +1,7 @@
 com/coffeeqr/table/TableDataSeeder.class
 com/coffeeqr/table/TableSessionRepository.class
+com/coffeeqr/table/ApiException.class
+com/coffeeqr/table/GlobalExceptionHandler.class
 com/coffeeqr/table/TableServiceApplication.class
 com/coffeeqr/table/DiningTable.class
 com/coffeeqr/table/TableSession.class

@@ -41,11 +41,21 @@ public class OrderEventListener {
             return;
         }
 
+        String tableCode;
+        if (event.getTableCode() != null && !event.getTableCode().isBlank()) {
+            tableCode = event.getTableCode().trim();
+        } else if (event.getTableId() != null) {
+            // Tương thích ngược với event cũ chưa có trường tableCode
+            tableCode = "B" + String.format("%02d", event.getTableId());
+        } else {
+            tableCode = "ONLINE";
+        }
+
         KitchenTicket ticket = new KitchenTicket();
         ticket.setOrderId(event.getOrderId());
         ticket.setEventId(event.getEventId());
         ticket.setCustomerName(event.getCustomerName());
-        ticket.setTableCode(event.getTableId() != null ? "B" + String.format("%02d", event.getTableId()) : "ONLINE");
+        ticket.setTableCode(tableCode);
         ticket.setTotalAmount(event.getTotalAmount() != null ? event.getTotalAmount() : 0L);
         ticket.setStatus("NEW");
         ticket.setCreatedAt(event.getCreatedAt() != null ? event.getCreatedAt() : LocalDateTime.now());
@@ -65,8 +75,7 @@ public class OrderEventListener {
         ticketRepository.save(ticket);
         processedEventRepository.save(new ProcessedEvent(event.getEventId(), RabbitMQConfig.ORDER_CREATED_ROUTING_KEY));
 
-        log.info("Bếp đã nhận đơn mới! eventId={}, orderId={}, customer='{}', totalAmount={}",
-                event.getEventId(), event.getOrderId(), event.getCustomerName(), event.getTotalAmount());
+        log.info("Bếp đã nhận đơn mới! eventId={}, orderId={}, tableCode='{}', customer='{}', totalAmount={}",
+                event.getEventId(), event.getOrderId(), tableCode, event.getCustomerName(), event.getTotalAmount());
     }
 }
-

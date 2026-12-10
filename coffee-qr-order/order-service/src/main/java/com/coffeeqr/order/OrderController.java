@@ -13,7 +13,6 @@ import org.springframework.web.bind.annotation.*;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 @RestController
@@ -25,17 +24,20 @@ public class OrderController {
     private final CartItemRepository cartItemRepository;
     private final MenuClient menuClient;
     private final UserClient userClient;
+    private final TableClient tableClient;
     private final RabbitTemplate rabbitTemplate;
 
     public OrderController(OrderRepository orderRepository,
                            CartItemRepository cartItemRepository,
                            MenuClient menuClient,
                            UserClient userClient,
+                           TableClient tableClient,
                            RabbitTemplate rabbitTemplate) {
         this.orderRepository = orderRepository;
         this.cartItemRepository = cartItemRepository;
         this.menuClient = menuClient;
         this.userClient = userClient;
+        this.tableClient = tableClient;
         this.rabbitTemplate = rabbitTemplate;
     }
 
@@ -126,58 +128,107 @@ public class OrderController {
         }
     }
 
-    // POST /orders - Xác minh đồng bộ qua OpenFeign, lưu DB rồi phát sự kiện order.created lên RabbitMQ
+    // POST /orders - Xác minh đồng bộ qua OpenFeign (User, Table, Menu), lưu DB rồi phát sự kiện order.created
     @PostMapping("/orders")
-    public ResponseEntity<?> createOrder(@RequestBody CreateOrderRequest request) {
-        if (request.getItems() == null || request.getItems().isEmpty()) {
-            return ResponseEntity.badRequest()
-                    .body(Map.of("error", "Đơn hàng phải có ít nhất 1 sản phẩm"));
+    public ResponseEntity<Order> createOrder(@RequestBody CreateOrderRequest request) {
+        if (request == null || request.getItems() == null || request.getItems().isEmpty()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Invalid Order", "Đơn hàng phải có ít nhất 1 sản phẩm");
         }
 
         Order order = new Order();
+        // Trong MỌI nhánh tạo đơn, luôn gán tableId và sessionId từ request vào Order
+        order.setTableId(request.getTableId());
+        order.setSessionId(request.getSessionId());
 
         if (request.getUserId() != null) {
             try {
                 UserClient.UserDto user = userClient.getUserById(request.getUserId());
                 if (user == null || Boolean.FALSE.equals(user.getActive())) {
-                    return ResponseEntity.badRequest()
-                            .body(Map.of("error", "Tài khoản người dùng không hợp lệ hoặc đã bị khóa"));
+                    throw new ApiException(
+                            HttpStatus.BAD_REQUEST,
+                            "Invalid User",
+                            "Tài khoản người dùng không hợp lệ hoặc đã bị khóa");
                 }
                 order.setUserId(user.getId());
                 order.setCustomerName(user.getFullName());
                 order.setCustomerPhone(user.getPhone());
             } catch (FeignException.NotFound e) {
-                return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                        .body(Map.of("error", "Xác minh thất bại: Người dùng không tồn tại (user_id = " + request.getUserId() + ")"));
+                throw new ApiException(
+                        HttpStatus.BAD_REQUEST,
+                        "User Verification Failed",
+                        "Xác minh thất bại: Người dùng không tồn tại (user_id = " + request.getUserId() + ")");
             } catch (FeignException.ServiceUnavailable e) {
                 log.error("Không còn instance user-service khả dụng trên Eureka [{}]: {}",
                         e.getClass().getName(), e.getMessage());
-                return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
-                        .body(Map.of(
-                                "error", "User Service hiện không có instance khả dụng, vui lòng thử lại sau",
-                                "exception", e.getClass().getSimpleName()
-                        ));
+                throw new ApiException(
+                        HttpStatus.SERVICE_UNAVAILABLE,
+                        "User Service Unavailable",
+                        "User Service hiện không có instance khả dụng, vui lòng thử lại sau");
             } catch (RetryableException e) {
                 log.error("Lỗi kết nối/timeout khi gọi user-service [{}]: {}",
                         e.getClass().getName(), e.getMessage());
-                return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
-                        .body(Map.of(
-                                "error", "User Service hiện không phản hồi, vui lòng thử lại sau",
-                                "exception", e.getClass().getSimpleName()
-                        ));
+                throw new ApiException(
+                        HttpStatus.SERVICE_UNAVAILABLE,
+                        "User Service Unavailable",
+                        "User Service hiện không phản hồi, vui lòng thử lại sau");
             } catch (FeignException e) {
                 log.error("Lỗi Feign khi gọi user-service [{}]: {}",
                         e.getClass().getName(), e.getMessage());
-                return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
-                        .body(Map.of(
-                                "error", "User Service gặp lỗi, vui lòng thử lại sau",
-                                "exception", e.getClass().getSimpleName()
-                        ));
+                throw new ApiException(
+                        HttpStatus.SERVICE_UNAVAILABLE,
+                        "User Service Unavailable",
+                        "User Service gặp lỗi, vui lòng thử lại sau");
             }
-        } else {
-            order.setTableId(request.getTableId() != null ? request.getTableId() : 1L);
-            order.setSessionId(request.getSessionId() != null ? request.getSessionId() : 1L);
-            order.setCustomerName(request.getCustomerName() != null ? request.getCustomerName() : "Khách bàn B01");
+        } else if (request.getCustomerName() != null && !request.getCustomerName().isBlank()) {
+            order.setCustomerName(request.getCustomerName().trim());
+        }
+
+        String resolvedTableCode = null;
+        if (request.getTableId() != null) {
+            try {
+                TableClient.TableDto table = tableClient.getTableById(request.getTableId());
+                if (table == null
+                        || table.getActiveSessionId() == null
+                        || table.getActiveSessionId() <= 0
+                        || request.getSessionId() == null
+                        || !table.getActiveSessionId().equals(request.getSessionId())) {
+                    throw new ApiException(
+                            HttpStatus.BAD_REQUEST,
+                            "Invalid Table Session",
+                            "Phiên bàn không hợp lệ hoặc đã đóng");
+                }
+                resolvedTableCode = table.getCode();
+            } catch (FeignException.NotFound e) {
+                throw new ApiException(
+                        HttpStatus.BAD_REQUEST,
+                        "Invalid Table Session",
+                        "Phiên bàn không hợp lệ hoặc đã đóng");
+            } catch (FeignException.ServiceUnavailable e) {
+                log.error("Không còn instance table-service khả dụng trên Eureka [{}]: {}",
+                        e.getClass().getName(), e.getMessage());
+                throw new ApiException(
+                        HttpStatus.SERVICE_UNAVAILABLE,
+                        "Table Service Unavailable",
+                        "Table Service hiện không có instance khả dụng, không thể tạo đơn hàng");
+            } catch (RetryableException e) {
+                log.error("Lỗi kết nối/timeout khi gọi table-service [{}]: {}",
+                        e.getClass().getName(), e.getMessage());
+                throw new ApiException(
+                        HttpStatus.SERVICE_UNAVAILABLE,
+                        "Table Service Unavailable",
+                        "Table Service hiện không phản hồi, không thể tạo đơn hàng");
+            } catch (FeignException e) {
+                log.error("Lỗi Feign khi gọi table-service [{}]: {}",
+                        e.getClass().getName(), e.getMessage());
+                throw new ApiException(
+                        HttpStatus.SERVICE_UNAVAILABLE,
+                        "Table Service Unavailable",
+                        "Table Service hiện không phản hồi, không thể tạo đơn hàng");
+            }
+        }
+
+        if (order.getCustomerName() == null || order.getCustomerName().isBlank()) {
+            order.setCustomerName(resolvedTableCode != null ? "Khách bàn " + resolvedTableCode : "Khách lẻ");
         }
 
         order.setStatus("PENDING");
@@ -188,8 +239,10 @@ public class OrderController {
 
         for (OrderItemRequest itemReq : request.getItems()) {
             if (itemReq.getProductId() == null || itemReq.getQuantity() == null || itemReq.getQuantity() <= 0) {
-                return ResponseEntity.badRequest()
-                        .body(Map.of("error", "product_id không được trống và số lượng phải lớn hơn 0"));
+                throw new ApiException(
+                        HttpStatus.BAD_REQUEST,
+                        "Invalid Order Item",
+                        "product_id không được trống và số lượng phải lớn hơn 0");
             }
             try {
                 ResponseEntity<MenuClient.ProductDto> productResp = menuClient.getProductById(itemReq.getProductId());
@@ -202,13 +255,17 @@ public class OrderController {
                         itemReq.getProductId(), servedBy);
 
                 if (product == null) {
-                    return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                            .body(Map.of("error", "Xác minh thất bại: Sản phẩm không tồn tại (product_id = " + itemReq.getProductId() + ")"));
+                    throw new ApiException(
+                            HttpStatus.BAD_REQUEST,
+                            "Product Verification Failed",
+                            "Xác minh thất bại: Sản phẩm không tồn tại (product_id = " + itemReq.getProductId() + ")");
                 }
 
                 if (Boolean.FALSE.equals(product.getAvailable())) {
-                    return ResponseEntity.status(HttpStatus.CONFLICT)
-                            .body(Map.of("error", "Sản phẩm '" + product.getName() + "' hiện đã hết hàng"));
+                    throw new ApiException(
+                            HttpStatus.CONFLICT,
+                            "Product Unavailable",
+                            "Sản phẩm '" + product.getName() + "' hiện đã hết hàng");
                 }
 
                 long lineTotal = product.getPrice() * itemReq.getQuantity();
@@ -224,32 +281,31 @@ public class OrderController {
 
                 totalAmount += lineTotal;
             } catch (FeignException.NotFound e) {
-                return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                        .body(Map.of("error", "Xác minh thất bại: Sản phẩm không tồn tại (product_id = " + itemReq.getProductId() + ")"));
+                throw new ApiException(
+                        HttpStatus.BAD_REQUEST,
+                        "Product Verification Failed",
+                        "Xác minh thất bại: Sản phẩm không tồn tại (product_id = " + itemReq.getProductId() + ")");
             } catch (FeignException.ServiceUnavailable e) {
                 log.error("Không còn instance menu-service khả dụng trên Eureka [{}]: {}",
                         e.getClass().getName(), e.getMessage());
-                return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
-                        .body(Map.of(
-                                "error", "Product Service hiện không có instance khả dụng, không thể tạo đơn hàng",
-                                "exception", e.getClass().getSimpleName()
-                        ));
+                throw new ApiException(
+                        HttpStatus.SERVICE_UNAVAILABLE,
+                        "Product Service Unavailable",
+                        "Product Service hiện không có instance khả dụng, không thể tạo đơn hàng");
             } catch (RetryableException e) {
                 log.error("Lỗi kết nối/timeout khi gọi menu-service [{}]: {}",
                         e.getClass().getName(), e.getMessage());
-                return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
-                        .body(Map.of(
-                                "error", "Product Service hiện không phản hồi, không thể tạo đơn hàng",
-                                "exception", e.getClass().getSimpleName()
-                        ));
+                throw new ApiException(
+                        HttpStatus.SERVICE_UNAVAILABLE,
+                        "Product Service Unavailable",
+                        "Product Service hiện không phản hồi, không thể tạo đơn hàng");
             } catch (FeignException e) {
                 log.error("Lỗi Feign khi gọi menu-service [{}]: {}",
                         e.getClass().getName(), e.getMessage());
-                return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
-                        .body(Map.of(
-                                "error", "Product Service hiện không phản hồi, không thể tạo đơn hàng",
-                                "exception", e.getClass().getSimpleName()
-                        ));
+                throw new ApiException(
+                        HttpStatus.SERVICE_UNAVAILABLE,
+                        "Product Service Unavailable",
+                        "Product Service hiện không phản hồi, không thể tạo đơn hàng");
             }
         }
 
@@ -257,7 +313,7 @@ public class OrderController {
         Order savedOrder = orderRepository.save(order);
 
         // Phát sự kiện bất đồng bộ sang RabbitMQ, không chờ consumer xử lý xong
-        publishOrderCreatedEvent(savedOrder);
+        publishOrderCreatedEvent(savedOrder, resolvedTableCode);
 
         ResponseEntity.BodyBuilder responseBuilder = ResponseEntity.status(HttpStatus.CREATED);
         if (!menuInstances.isEmpty()) {
@@ -266,13 +322,14 @@ public class OrderController {
         return responseBuilder.body(savedOrder);
     }
 
-    private void publishOrderCreatedEvent(Order savedOrder) {
+    private void publishOrderCreatedEvent(Order savedOrder, String resolvedTableCode) {
         OrderCreatedEvent event = new OrderCreatedEvent();
         event.setEventId(UUID.randomUUID().toString());
         event.setOrderId(savedOrder.getId());
         event.setUserId(savedOrder.getUserId());
         event.setCustomerName(savedOrder.getCustomerName());
         event.setTableId(savedOrder.getTableId());
+        event.setTableCode(resolvedTableCode);
         event.setTotalAmount(savedOrder.getTotalAmount());
         event.setCreatedAt(savedOrder.getCreatedAt());
         event.setItems(savedOrder.getItems().stream().map(oi -> {
@@ -292,8 +349,8 @@ public class OrderController {
                     RabbitMQConfig.ORDER_CREATED_ROUTING_KEY,
                     event
             );
-            log.info("Đã phát sự kiện order.created lên RabbitMQ: eventId={}, orderId={}",
-                    event.getEventId(), event.getOrderId());
+            log.info("Đã phát sự kiện order.created lên RabbitMQ: eventId={}, orderId={}, tableCode={}",
+                    event.getEventId(), event.getOrderId(), event.getTableCode());
         } catch (Exception ex) {
             log.error("Không thể gửi sự kiện order.created cho orderId={} lên RabbitMQ: {}",
                     savedOrder.getId(), ex.getMessage());
@@ -306,10 +363,10 @@ public class OrderController {
     }
 
     @GetMapping("/orders/{id}")
-    public ResponseEntity<?> getOrderById(@PathVariable Long id) {
-        return orderRepository.findById(id)
-                .<ResponseEntity<?>>map(ResponseEntity::ok)
-                .orElseGet(() -> ResponseEntity.status(HttpStatus.NOT_FOUND)
-                        .body(Map.of("error", "Không tìm thấy đơn hàng với id = " + id)));
+    public ResponseEntity<Order> getOrderById(@PathVariable Long id) {
+        Order order = orderRepository.findById(id)
+                .orElseThrow(() -> new ApiException(
+                        HttpStatus.NOT_FOUND, "Order Not Found", "Không tìm thấy đơn hàng với id = " + id));
+        return ResponseEntity.ok(order);
     }
 }

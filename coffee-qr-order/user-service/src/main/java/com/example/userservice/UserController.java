@@ -5,7 +5,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
-import java.util.Map;
 
 @RestController
 @RequestMapping("/users")
@@ -23,20 +22,27 @@ public class UserController {
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<?> getUserById(@PathVariable Long id) {
-        return userRepository.findById(id)
-                .<ResponseEntity<?>>map(ResponseEntity::ok)
-                .orElseGet(() -> ResponseEntity.status(HttpStatus.NOT_FOUND)
-                        .body(Map.of("error", "Không tìm thấy người dùng với id = " + id)));
+    public ResponseEntity<User> getUserById(@PathVariable Long id) {
+        User user = userRepository.findById(id)
+                .orElseThrow(() -> new ApiException(
+                        HttpStatus.NOT_FOUND, "User Not Found", "Không tìm thấy người dùng với id = " + id));
+        return ResponseEntity.ok(user);
     }
 
     @PostMapping
     public ResponseEntity<User> createUser(@RequestBody User user) {
+        if (user.getFullName() == null || user.getFullName().isBlank()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Invalid User", "Họ tên (full_name) không được để trống");
+        }
+        if (user.getEmail() == null || user.getEmail().isBlank()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Invalid User", "Email không được để trống");
+        }
         user.setId(null);
+        user.setFullName(user.getFullName().trim());
+        user.setEmail(user.getEmail().trim());
         if (user.getActive() == null) {
             user.setActive(true);
         }
         return ResponseEntity.status(HttpStatus.CREATED).body(userRepository.save(user));
     }
 }
-

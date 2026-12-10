@@ -1,0 +1,82 @@
+@import 'tailwindcss';
+
+/* Chế độ tối điều khiển bằng class `dark` trên thẻ <html> */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --color-coffee-50: #faf6f1;
+  --color-coffee-100: #f5ebdd;
+  --color-coffee-200: #e8d5bd;
+  --color-coffee-300: #d4b593;
+  --color-coffee-400: #b98d63;
+  --color-coffee-500: #8f6a4a;
+  --color-coffee-600: #6f4e37;
+  --color-coffee-700: #5a3e2b;
+  --color-coffee-800: #3f2b1e;
+  --color-coffee-900: #2a1c13;
+  --color-cream: #f5ebdd;
+  --font-sans: 'Inter', 'Segoe UI', system-ui, -apple-system, Roboto, 'Helvetica Neue', Arial, sans-serif;
+}
+
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply bg-coffee-50 text-stone-900 antialiased dark:bg-stone-950 dark:text-stone-100;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-coffee-600 dark:outline-coffee-300;
+  }
+}
+
+@keyframes flash-new {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgb(250 204 21 / 0);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgb(250 204 21 / 0.85);
+  }
+}
+
+.animate-flash-new {
+  animation: flash-new 0.9s ease-in-out 6;
+}
+
+@keyframes slide-in-right {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+.animate-slide-in-right {
+  animation: slide-in-right 0.2s ease-out;
+}
+
+/* In mã QR: chỉ hiện vùng .print-area */
+@media print {
+  body * {
+    visibility: hidden !important;
+  }
+  .print-area,
+  .print-area * {
+    visibility: visible !important;
+  }
+  .print-area {
+    position: fixed !important;
+    inset: 0 !important;
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+    background: white !important;
+    color: black !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+}
+

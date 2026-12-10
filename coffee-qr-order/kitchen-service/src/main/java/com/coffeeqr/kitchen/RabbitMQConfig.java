@@ -8,6 +8,8 @@ import org.springframework.amqp.core.BindingBuilder;
 import org.springframework.amqp.core.Queue;
 import org.springframework.amqp.core.QueueBuilder;
 import org.springframework.amqp.core.TopicExchange;
+import org.springframework.amqp.rabbit.connection.ConnectionFactory;
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.amqp.support.converter.DefaultJackson2JavaTypeMapper;
 import org.springframework.amqp.support.converter.Jackson2JavaTypeMapper;
 import org.springframework.amqp.support.converter.Jackson2JsonMessageConverter;
@@ -24,6 +26,7 @@ public class RabbitMQConfig {
     public static final String EXCHANGE_NAME = "coffee.events";
     public static final String KITCHEN_QUEUE = "kitchen.order.created.queue";
     public static final String ORDER_CREATED_ROUTING_KEY = "order.created";
+    public static final String KITCHEN_STATUS_CHANGED_ROUTING_KEY = "kitchen.ticket.status-changed";
 
     @Bean
     public TopicExchange coffeeEventsExchange() {
@@ -32,7 +35,6 @@ public class RabbitMQConfig {
 
     @Bean
     public Queue kitchenOrderCreatedQueue() {
-        // Queue bền vững (durable) để không mất message khi kitchen-service tạm dừng hoặc broker khởi động lại
         return QueueBuilder.durable(KITCHEN_QUEUE).build();
     }
 
@@ -56,5 +58,11 @@ public class RabbitMQConfig {
         converter.setJavaTypeMapper(typeMapper);
         return converter;
     }
-}
 
+    @Bean
+    public RabbitTemplate rabbitTemplate(ConnectionFactory connectionFactory, MessageConverter messageConverter) {
+        RabbitTemplate template = new RabbitTemplate(connectionFactory);
+        template.setMessageConverter(messageConverter);
+        return template;
+    }
+}

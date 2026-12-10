@@ -15,6 +15,9 @@ public class TableSession {
     @JsonProperty("table_id")
     private Long tableId;
 
+    @Transient
+    private String code;
+
     @Column(nullable = false, length = 20)
     private String status = "ACTIVE"; // ACTIVE hoặc CLOSED
 
@@ -45,6 +48,14 @@ public class TableSession {
         this.tableId = tableId;
     }
 
+    public String getCode() {
+        return code;
+    }
+
+    public void setCode(String code) {
+        this.code = code;
+    }
+
     public String getStatus() {
         return status;
     }
@@ -69,4 +80,3 @@ public class TableSession {
         this.closedAt = closedAt;
     }
 }
-

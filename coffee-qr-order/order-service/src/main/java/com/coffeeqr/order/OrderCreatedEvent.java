@@ -1,21 +1,26 @@
 package com.coffeeqr.order;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+
 import java.time.LocalDateTime;
 import java.util.List;
 
 /**
  * Sự kiện được order-service phát lên RabbitMQ ngay sau khi tạo đơn hàng thành công.
  */
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class OrderCreatedEvent {
     private String eventId;
     private Long orderId;
     private Long userId;
     private String customerName;
     private Long tableId;
+    private String tableCode;
     private Long totalAmount;
     private LocalDateTime createdAt;
     private List<ItemDto> items;
 
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public static class ItemDto {
         private Long productId;
         private String productName;
@@ -113,6 +118,14 @@ public class OrderCreatedEvent {
         this.tableId = tableId;
     }
 
+    public String getTableCode() {
+        return tableCode;
+    }
+
+    public void setTableCode(String tableCode) {
+        this.tableCode = tableCode;
+    }
+
     public Long getTotalAmount() {
         return totalAmount;
     }
@@ -137,4 +150,3 @@ public class OrderCreatedEvent {
         this.items = items;
     }
 }
-

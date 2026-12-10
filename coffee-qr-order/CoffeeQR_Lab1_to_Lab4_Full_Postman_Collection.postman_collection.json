@@ -6,11 +6,51 @@
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
-    { "key": "gateway_url", "value": "http://localhost:8080", "type": "string" },
-    { "key": "menu_url", "value": "http://localhost:8080", "type": "string" },
-    { "key": "order_url", "value": "http://localhost:8082", "type": "string" },
-    { "key": "user_url", "value": "http://localhost:8083", "type": "string" },
-    { "key": "kitchen_url", "value": "http://localhost:8084", "type": "string" }
+    {
+      "key": "gateway_url",
+      "value": "http://localhost:8080",
+      "type": "string"
+    },
+    {
+      "key": "menu_url",
+      "value": "http://localhost:8080",
+      "type": "string"
+    },
+    {
+      "key": "order_url",
+      "value": "http://localhost:8082",
+      "type": "string"
+    },
+    {
+      "key": "user_url",
+      "value": "http://localhost:8083",
+      "type": "string"
+    },
+    {
+      "key": "kitchen_url",
+      "value": "http://localhost:8084",
+      "type": "string"
+    },
+    {
+      "key": "table_url",
+      "value": "http://localhost:8092",
+      "type": "string"
+    },
+    {
+      "key": "active_session_id",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "last_order_id",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "last_ticket_id",
+      "value": "1",
+      "type": "string"
+    }
   ],
   "item": [
     {
@@ -21,7 +61,15 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": { "raw": "{{menu_url}}/products", "host": ["{{menu_url}}"], "path": ["products"] }
+            "url": {
+              "raw": "{{menu_url}}/products",
+              "host": [
+                "{{menu_url}}"
+              ],
+              "path": [
+                "products"
+              ]
+            }
           },
           "event": [
             {
@@ -40,7 +88,16 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": { "raw": "{{user_url}}/users/1", "host": ["{{user_url}}"], "path": ["users", "1"] }
+            "url": {
+              "raw": "{{user_url}}/users/1",
+              "host": [
+                "{{user_url}}"
+              ],
+              "path": [
+                "users",
+                "1"
+              ]
+            }
           },
           "event": [
             {
@@ -59,7 +116,16 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": { "raw": "{{user_url}}/users/9999", "host": ["{{user_url}}"], "path": ["users", "9999"] }
+            "url": {
+              "raw": "{{user_url}}/users/9999",
+              "host": [
+                "{{user_url}}"
+              ],
+              "path": [
+                "users",
+                "9999"
+              ]
+            }
           },
           "event": [
             {
@@ -67,7 +133,13 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Status code is 404', function () { pm.response.to.have.status(404); });"
+                  "pm.test('Status code is 404', function () { pm.response.to.have.status(404); });",
+                  "pm.test('ProblemDetail RFC 7807 format', function () {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.status).to.eql(404);",
+                  "  pm.expect(body.title).to.be.a('string');",
+                  "  pm.expect(body.detail).to.include('9999');",
+                  "});"
                 ]
               }
             }
@@ -82,12 +154,30 @@
           "name": "2.1 Đặt đơn nhiều món (POST :8082/orders -> 201 Created, total_amount=82000)",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json", "type": "text" }],
-            "url": { "raw": "{{order_url}}/orders", "host": ["{{order_url}}"], "path": ["orders"] },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{order_url}}/orders",
+              "host": [
+                "{{order_url}}"
+              ],
+              "path": [
+                "orders"
+              ]
+            },
             "body": {
               "mode": "raw",
               "raw": "{\n  \"user_id\": 1,\n  \"items\": [\n    { \"product_id\": 1, \"quantity\": 2, \"note\": \"Ít đá\" },\n    { \"product_id\": 2, \"quantity\": 1, \"note\": \"Nhiều sữa\" }\n  ]\n}",
-              "options": { "raw": { "language": "json" } }
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
           },
           "event": [
@@ -112,12 +202,30 @@
           "name": "3.1 User không tồn tại (user_id=9999 -> 400 Bad Request)",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json", "type": "text" }],
-            "url": { "raw": "{{order_url}}/orders", "host": ["{{order_url}}"], "path": ["orders"] },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{order_url}}/orders",
+              "host": [
+                "{{order_url}}"
+              ],
+              "path": [
+                "orders"
+              ]
+            },
             "body": {
               "mode": "raw",
               "raw": "{\n  \"user_id\": 9999,\n  \"items\": [\n    { \"product_id\": 1, \"quantity\": 2 }\n  ]\n}",
-              "options": { "raw": { "language": "json" } }
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
           },
           "event": [
@@ -136,12 +244,30 @@
           "name": "3.2 Món không tồn tại (product_id=9999 -> 400 Bad Request)",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json", "type": "text" }],
-            "url": { "raw": "{{order_url}}/orders", "host": ["{{order_url}}"], "path": ["orders"] },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{order_url}}/orders",
+              "host": [
+                "{{order_url}}"
+              ],
+              "path": [
+                "orders"
+              ]
+            },
             "body": {
               "mode": "raw",
               "raw": "{\n  \"user_id\": 1,\n  \"items\": [\n    { \"product_id\": 1, \"quantity\": 1 },\n    { \"product_id\": 9999, \"quantity\": 1 }\n  ]\n}",
-              "options": { "raw": { "language": "json" } }
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
           },
           "event": [
@@ -161,7 +287,15 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": { "raw": "{{order_url}}/orders", "host": ["{{order_url}}"], "path": ["orders"] }
+            "url": {
+              "raw": "{{order_url}}/orders",
+              "host": [
+                "{{order_url}}"
+              ],
+              "path": [
+                "orders"
+              ]
+            }
           }
         }
       ]
@@ -173,12 +307,30 @@
           "name": "4.1 Đặt đơn mới phát order.created (POST :8082/orders -> 201)",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json", "type": "text" }],
-            "url": { "raw": "{{order_url}}/orders", "host": ["{{order_url}}"], "path": ["orders"] },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{order_url}}/orders",
+              "host": [
+                "{{order_url}}"
+              ],
+              "path": [
+                "orders"
+              ]
+            },
             "body": {
               "mode": "raw",
               "raw": "{\n  \"user_id\": 2,\n  \"items\": [\n    { \"product_id\": 3, \"quantity\": 1, \"note\": \"Ít đường\" }\n  ]\n}",
-              "options": { "raw": { "language": "json" } }
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
           }
         },
@@ -187,7 +339,16 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": { "raw": "{{kitchen_url}}/kitchen/tickets", "host": ["{{kitchen_url}}"], "path": ["kitchen", "tickets"] }
+            "url": {
+              "raw": "{{kitchen_url}}/kitchen/tickets",
+              "host": [
+                "{{kitchen_url}}"
+              ],
+              "path": [
+                "kitchen",
+                "tickets"
+              ]
+            }
           }
         },
         {
@@ -195,7 +356,16 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": { "raw": "{{kitchen_url}}/kitchen/events", "host": ["{{kitchen_url}}"], "path": ["kitchen", "events"] }
+            "url": {
+              "raw": "{{kitchen_url}}/kitchen/events",
+              "host": [
+                "{{kitchen_url}}"
+              ],
+              "path": [
+                "kitchen",
+                "events"
+              ]
+            }
           }
         }
       ]
@@ -208,12 +378,30 @@
           "name": "5.1 Đặt đơn khi kitchen-service đang dừng (POST :8082/orders -> 201)",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json", "type": "text" }],
-            "url": { "raw": "{{order_url}}/orders", "host": ["{{order_url}}"], "path": ["orders"] },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{order_url}}/orders",
+              "host": [
+                "{{order_url}}"
+              ],
+              "path": [
+                "orders"
+              ]
+            },
             "body": {
               "mode": "raw",
               "raw": "{\n  \"user_id\": 1,\n  \"items\": [\n    { \"product_id\": 1, \"quantity\": 1 }\n  ]\n}",
-              "options": { "raw": { "language": "json" } }
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
           }
         },
@@ -222,7 +410,16 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": { "raw": "{{kitchen_url}}/kitchen/tickets", "host": ["{{kitchen_url}}"], "path": ["kitchen", "tickets"] }
+            "url": {
+              "raw": "{{kitchen_url}}/kitchen/tickets",
+              "host": [
+                "{{kitchen_url}}"
+              ],
+              "path": [
+                "kitchen",
+                "tickets"
+              ]
+            }
           }
         }
       ]
@@ -235,7 +432,15 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": { "raw": "{{gateway_url}}/products", "host": ["{{gateway_url}}"], "path": ["products"] }
+            "url": {
+              "raw": "{{gateway_url}}/products",
+              "host": [
+                "{{gateway_url}}"
+              ],
+              "path": [
+                "products"
+              ]
+            }
           }
         },
         {
@@ -243,7 +448,16 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": { "raw": "{{gateway_url}}/kitchen/tickets", "host": ["{{gateway_url}}"], "path": ["kitchen", "tickets"] }
+            "url": {
+              "raw": "{{gateway_url}}/kitchen/tickets",
+              "host": [
+                "{{gateway_url}}"
+              ],
+              "path": [
+                "kitchen",
+                "tickets"
+              ]
+            }
           }
         }
       ]
@@ -257,7 +471,15 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": { "raw": "{{order_url}}/orders", "host": ["{{order_url}}"], "path": ["orders"] }
+            "url": {
+              "raw": "{{order_url}}/orders",
+              "host": [
+                "{{order_url}}"
+              ],
+              "path": [
+                "orders"
+              ]
+            }
           }
         },
         {
@@ -265,7 +487,16 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": { "raw": "{{kitchen_url}}/kitchen/tickets", "host": ["{{kitchen_url}}"], "path": ["kitchen", "tickets"] }
+            "url": {
+              "raw": "{{kitchen_url}}/kitchen/tickets",
+              "host": [
+                "{{kitchen_url}}"
+              ],
+              "path": [
+                "kitchen",
+                "tickets"
+              ]
+            }
           }
         }
       ]
@@ -278,12 +509,30 @@
           "name": "8.1 Đặt đơn khi menu-service đang dừng (POST :8082/orders -> 503)",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json", "type": "text" }],
-            "url": { "raw": "{{order_url}}/orders", "host": ["{{order_url}}"], "path": ["orders"] },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{order_url}}/orders",
+              "host": [
+                "{{order_url}}"
+              ],
+              "path": [
+                "orders"
+              ]
+            },
             "body": {
               "mode": "raw",
               "raw": "{\n  \"user_id\": 1,\n  \"items\": [\n    { \"product_id\": 1, \"quantity\": 1 }\n  ]\n}",
-              "options": { "raw": { "language": "json" } }
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
           },
           "event": [
@@ -302,12 +551,30 @@
           "name": "8.2 Đặt đơn lại sau khi bật menu-service (POST :8082/orders -> 201)",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json", "type": "text" }],
-            "url": { "raw": "{{order_url}}/orders", "host": ["{{order_url}}"], "path": ["orders"] },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{order_url}}/orders",
+              "host": [
+                "{{order_url}}"
+              ],
+              "path": [
+                "orders"
+              ]
+            },
             "body": {
               "mode": "raw",
               "raw": "{\n  \"user_id\": 1,\n  \"items\": [\n    { \"product_id\": 2, \"quantity\": 1 }\n  ]\n}",
-              "options": { "raw": { "language": "json" } }
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
           },
           "event": [
@@ -321,6 +588,271 @@
               }
             }
           ]
+        }
+      ]
+    },
+    {
+      "name": "Kịch bản 9 - Mở phiên QR, gắn bàn vào đơn & đồng bộ trạng thái qua Gateway",
+      "description": "Kiểm thử các nâng cấp tích hợp Frontend: bắt buộc qr_secret, trả code bàn, xác minh phiên ACTIVE qua TableClient, ProblemDetail thống nhất và đồng bộ orders.status từ bếp.",
+      "item": [
+        {
+          "name": "9.1 Mở phiên bàn B01 hợp lệ (POST :8080/tables/1/open-session -> 200/201 + code=B01)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway_url}}/tables/1/open-session",
+              "host": [
+                "{{gateway_url}}"
+              ],
+              "path": [
+                "tables",
+                "1",
+                "open-session"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"qr_secret\": \"qr-secret-b01\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200 or 201', function () { pm.expect([200, 201]).to.include(pm.response.code); });",
+                  "const data = pm.response.json();",
+                  "pm.test('Response includes code B01', function () { pm.expect(data.code).to.eql('B01'); });",
+                  "pm.collectionVariables.set('active_session_id', String(data.id));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "9.2 Mở phiên thiếu qr_secret (POST :8080/tables/1/open-session -> 400 ProblemDetail)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway_url}}/tables/1/open-session",
+              "host": [
+                "{{gateway_url}}"
+              ],
+              "path": [
+                "tables",
+                "1",
+                "open-session"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 400 Bad Request', function () { pm.response.to.have.status(400); });",
+                  "pm.test('ProblemDetail has detail', function () { pm.expect(pm.response.json().detail).to.be.a('string'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "9.3 Mở phiên sai qr_secret (POST :8080/tables/1/open-session -> 403 ProblemDetail)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway_url}}/tables/1/open-session",
+              "host": [
+                "{{gateway_url}}"
+              ],
+              "path": [
+                "tables",
+                "1",
+                "open-session"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"qr_secret\": \"sai-secret\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 403 Forbidden', function () { pm.response.to.have.status(403); });",
+                  "pm.test('ProblemDetail has detail', function () { pm.expect(pm.response.json().detail).to.be.a('string'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "9.4 Đặt đơn gắn bàn B01 (POST :8080/orders kèm table_id & session_id -> 201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway_url}}/orders",
+              "host": [
+                "{{gateway_url}}"
+              ],
+              "path": [
+                "orders"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"user_id\": 1,\n  \"table_id\": 1,\n  \"session_id\": {{active_session_id}},\n  \"items\": [\n    { \"product_id\": 1, \"quantity\": 2, \"note\": \"Ít đá\" }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201 Created', function () { pm.response.to.have.status(201); });",
+                  "const data = pm.response.json();",
+                  "pm.test('Order saved table_id = 1', function () { pm.expect(data.table_id).to.eql(1); });",
+                  "pm.collectionVariables.set('last_order_id', String(data.id));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "9.5 Đặt đơn với sessionId không hợp lệ/đã đóng (POST :8080/orders -> 400 ProblemDetail)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway_url}}/orders",
+              "host": [
+                "{{gateway_url}}"
+              ],
+              "path": [
+                "orders"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"user_id\": 1,\n  \"table_id\": 1,\n  \"session_id\": 999999,\n  \"items\": [\n    { \"product_id\": 1, \"quantity\": 1 }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 400 Bad Request', function () { pm.response.to.have.status(400); });",
+                  "pm.test('Detail mentions invalid/closed session', function () { pm.expect(pm.response.json().detail).to.include('Phiên bàn không hợp lệ hoặc đã đóng'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "9.6 Bếp chuyển trạng thái phiếu -> đồng bộ sang orders.status (PUT :8080/kitchen/tickets/{id}/status)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway_url}}/kitchen/tickets/{{last_ticket_id}}/status",
+              "host": [
+                "{{gateway_url}}"
+              ],
+              "path": [
+                "kitchen",
+                "tickets",
+                "{{last_ticket_id}}",
+                "status"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"CONFIRMED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
         }
       ]
     }
