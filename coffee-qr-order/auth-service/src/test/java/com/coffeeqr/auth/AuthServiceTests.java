@@ -24,6 +24,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 class AuthServiceTests {
 
+    private static final String INTERNAL_KEY = "test-internal-key-phase1";
+
     @Autowired
     private MockMvc mockMvc;
 
@@ -176,8 +178,9 @@ class AuthServiceTests {
                                 """))
                 .andExpect(status().isConflict());
 
-        // Xóa mềm tài khoản khách qua internal revoke -> token cũ bị 401
+        // Xóa mềm tài khoản khách qua internal revoke (kèm X-Internal-Key) -> token cũ bị 401
         mockMvc.perform(post("/internal/auth/users/100/revoke")
+                        .header(InternalApiKeyFilter.HEADER_NAME, INTERNAL_KEY)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"softDelete":true,"lock":true}
@@ -198,8 +201,29 @@ class AuthServiceTests {
     }
 
     @Test
-    void internalGuestTokenIssuesValidCustomerJwt() throws Exception {
+    void internalEndpointsRejectMissingOrWrongInternalKeyAndAllowValidKey() throws Exception {
+        // Thiếu X-Internal-Key -> 403
+        mockMvc.perform(post("/internal/auth/guest-token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"tableId":1,"sessionId":10,"tableCode":"B01"}
+                                """))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.status").value(403));
+
+        // Sai X-Internal-Key -> 403 trên cả guest-token và revoke
+        mockMvc.perform(post("/internal/auth/users/1/revoke")
+                        .header(InternalApiKeyFilter.HEADER_NAME, "wrong-key")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"lock":true}
+                                """))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.status").value(403));
+
+        // Đúng X-Internal-Key -> 200
         MvcResult res = mockMvc.perform(post("/internal/auth/guest-token")
+                        .header(InternalApiKeyFilter.HEADER_NAME, INTERNAL_KEY)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"tableId":1,"sessionId":10,"tableCode":"B01"}

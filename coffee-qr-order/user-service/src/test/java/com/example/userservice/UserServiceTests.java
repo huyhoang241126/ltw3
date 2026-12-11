@@ -38,8 +38,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 class UserServiceTests {
 
+    private static final String INTERNAL_KEY = "test-internal-key-phase1";
+
     @Autowired
     private MockMvc mockMvc;
+
+    @Autowired
+    private InMemoryTokenBlacklist tokenBlacklist;
 
     @Autowired
     private ObjectMapper objectMapper;
@@ -54,13 +59,19 @@ class UserServiceTests {
     private OrderServiceClient orderServiceClient;
 
     private String mintJwt(String role) {
+        return mintJwt("999", role, "jti-" + role + "-" + System.nanoTime(), 1);
+    }
+
+    private String mintJwt(String subject, String role, String jti, int tv) {
         SecretKeySpec key = new SecretKeySpec(jwtSecret.getBytes(StandardCharsets.UTF_8), "HmacSHA256");
         NimbusJwtEncoder encoder = new NimbusJwtEncoder(new ImmutableSecret<>(key));
         JwtClaimsSet claims = JwtClaimsSet.builder()
-                .subject("999")
+                .subject(subject)
+                .id(jti)
                 .issuedAt(Instant.now())
                 .expiresAt(Instant.now().plusSeconds(3600))
                 .claim("role", role)
+                .claim("tv", tv)
                 .build();
         return encoder.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims))
                 .getTokenValue();
@@ -191,6 +202,36 @@ class UserServiceTests {
         mockMvc.perform(delete("/api/admin/customers/" + id1 + "/force")
                         .header("Authorization", "Bearer " + adminJwt))
                 .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void revokedTokenAndMissingInternalKeyAreRejected() throws Exception {
+        // 1. Token đã logout (jti nằm trong blacklist) -> 401
+        String revokedJti = "revoked-admin-jti-1";
+        String adminJwt = mintJwt("10", "ADMIN", revokedJti, 1);
+        mockMvc.perform(get("/api/admin/customers").header("Authorization", "Bearer " + adminJwt))
+                .andExpect(status().isOk());
+
+        tokenBlacklist.revokeToken(revokedJti, Instant.now().plusSeconds(600));
+        mockMvc.perform(get("/api/admin/customers").header("Authorization", "Bearer " + adminJwt))
+                .andExpect(status().isUnauthorized());
+
+        // 2. Tài khoản bị tăng minTokenVersion (khóa/thu hồi phiên) -> 401
+        String lockedAdminJwt = mintJwt("11", "ADMIN", "jti-locked-11", 1);
+        tokenBlacklist.setMinTokenVersion(11L, 2);
+        mockMvc.perform(get("/api/admin/customers").header("Authorization", "Bearer " + lockedAdminJwt))
+                .andExpect(status().isUnauthorized());
+
+        // 3. /internal/** thiếu hoặc sai X-Internal-Key -> 403; đúng key -> 200
+        mockMvc.perform(get("/internal/users/customers/1"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/internal/users/customers/1")
+                        .header(InternalApiKeyFilter.HEADER_NAME, "wrong-key"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/internal/users/customers/1")
+                        .header(InternalApiKeyFilter.HEADER_NAME, INTERNAL_KEY))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.phone").value("0912345678"));
     }
 }
 

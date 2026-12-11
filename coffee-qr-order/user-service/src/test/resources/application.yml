@@ -13,8 +13,11 @@ spring:
 app:
   jwt:
     secret: test-only-secret-test-only-secret-0123456789
+  internal:
+    api-key: test-internal-key-phase1
+  blacklist:
+    type: memory
 
 eureka:
   client:
     enabled: false
-

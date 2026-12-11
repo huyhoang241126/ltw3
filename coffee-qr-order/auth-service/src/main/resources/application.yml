@@ -24,6 +24,9 @@ app:
     secret: ${JWT_SECRET}
     staff-ttl-minutes: 480
     customer-ttl-minutes: 240
+  internal:
+    # Khóa nội bộ bảo vệ /internal/** giữa các microservice (đọc từ .env)
+    api-key: ${INTERNAL_API_KEY}
   # memory (chạy lẻ/H2) hoặc redis (Docker)
   blacklist:
     type: ${AUTH_BLACKLIST_TYPE:memory}

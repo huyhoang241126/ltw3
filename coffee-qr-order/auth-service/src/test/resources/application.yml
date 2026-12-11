@@ -16,6 +16,8 @@ app:
     secret: test-only-secret-test-only-secret-0123456789
     staff-ttl-minutes: 480
     customer-ttl-minutes: 240
+  internal:
+    api-key: test-internal-key-phase1
   blacklist:
     type: memory
   seed:

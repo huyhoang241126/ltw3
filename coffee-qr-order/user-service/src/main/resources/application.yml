@@ -13,17 +13,29 @@ spring:
     hibernate:
       ddl-auto: update
     open-in-view: false
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
 
 app:
   jwt:
     # Bắt buộc lấy từ biến môi trường JWT_SECRET (.env)
     secret: ${JWT_SECRET}
+  internal:
+    # Khóa nội bộ bảo vệ /internal/** giữa các microservice (đọc từ .env)
+    api-key: ${INTERNAL_API_KEY}
+  blacklist:
+    type: ${AUTH_BLACKLIST_TYPE:memory}
 
 management:
   endpoints:
     web:
       exposure:
         include: health,info
+  health:
+    redis:
+      enabled: ${MANAGEMENT_HEALTH_REDIS_ENABLED:false}
 
 eureka:
   instance:
