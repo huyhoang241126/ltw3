@@ -29,13 +29,13 @@ stateDiagram-v2
 
 ### 1.2. Ánh xạ Trạng thái Đơn vs Kanban Bếp (`kitchen-service`)
 
-| Cột Kanban Pha chế (`B5/B8`) | Trạng thái `kitchen_tickets.status` (mới) | Trạng thái tương thích Lab 3–4 | Ý nghĩa |
+| Khu vực Barista (`B5/B8`, `barista/index.blade.php`) | Trạng thái `kitchen_tickets.status` (mới) | Trạng thái tương thích Lab 3–4 | Ý nghĩa |
 |---|---|---|---|
-| Cột 1: **Chờ thanh toán** | `WAITING_PAYMENT` | — | Chờ VietQR / tiền mặt; hiện nhãn cam *"Khách báo đã CK"* khi `transfer_claimed = true` |
-| Cột 2: **Chờ pha chế** | `PENDING` | `NEW`, `CONFIRMED` | Đã thu tiền / đơn `0đ` / đơn Lab 1–4, sẵn sàng pha chế |
-| Cột 3: **Đang pha chế** | `PREPARING` | `PREPARING` | Barista đang thực hiện |
-| Cột 4: **Hoàn tất** | `SERVED` | `READY` | Đã lên món cho khách |
-| *(Thu gọn)* | `CANCELLED` | `CANCELLED` | Đơn bị hủy trước khi pha chế |
+| **Cột 1: Chờ thu tiền (VietQR / Tiền mặt)** | `WAITING_PAYMENT` | — | Chờ VietQR / tiền mặt; hiện nhãn cam *"Khách báo đã CK"* khi `transfer_claimed = true` |
+| **Cột 2: Chờ pha chế (Đã thu tiền)** | `PENDING` | `NEW`, `CONFIRMED` | Đã thu tiền / đơn `0đ` / đơn Lab 1–4, sẵn sàng pha chế |
+| **Cột 3: Đang pha chế** | `PREPARING` | `PREPARING` | Barista đang thực hiện |
+| **Bảng dưới: Đơn vừa lên món hôm nay (10 đơn gần nhất)** | `SERVED` | `READY` | Đã lên món cho khách, kèm nút in bill/tem và hoàn tiền |
+| *(Thu gọn / lọc lịch sử)* | `CANCELLED` | `CANCELLED` | Đơn bị hủy trước khi pha chế |
 
 ---
 
@@ -260,3 +260,29 @@ sequenceDiagram
 ```
 
 - **Chịu lỗi Lab 3 (tắt `kitchen-service`):** Khi `kitchen-service` dừng, `POST /orders` và `POST /api/customer/orders` vẫn thành công (`201 Created`) vì giao tiếp sang bếp đi qua topic exchange durable `coffee.events`; thông điệp nằm trong queue `kitchen.order-created.queue` và tự động được tạo thành phiếu bếp ngay khi `kitchen-service` khởi động lại.
+
+### 3.6. Luồng 6 — POS Tại quầy (`L-F1`) Đổi điểm tối đa 50% theo Cơ chế Bù trừ
+
+```mermaid
+sequenceDiagram
+    actor S as "Thu ngân (/project/pos)"
+    participant ORD as "order-service :8082"
+    participant LOY as "loyalty-service :8087"
+    participant MQ as "RabbitMQ coffee.events"
+
+    S->>ORD: "POST /api/admin/pos/orders (clientRequestId, pointsRedeemed)"
+    ORD->>ORD: "Kiem tra trung clientRequestId & tinh gia + tran 50% diem"
+    ORD->>LOY: "Feign TX1: POST /internal/loyalty/points/redeem (PESSIMISTIC_WRITE)"
+    LOY-->>ORD: "200 OK (da tru pointsRedeemed, ghi point_transactions REDEEM)"
+
+    alt "Luu don + xac nhan thanh toan THANH CONG"
+        ORD->>ORD: "Luu orders (table_session_id, points_redeemed) & items"
+        ORD->>MQ: "Publish order.created (+ payment.completed neu CASH)"
+        ORD-->>S: "201 Created"
+    else "Luu don hoac buoc ke tiep LOI"
+        ORD->>LOY: "Feign Bu tru: POST /internal/loyalty/points/compensate (idempotent)"
+        LOY-->>ORD: "Hoan lai dung so diem da tru (ghi point_transactions)"
+        ORD-->>S: "Tra loi 500/503 (so du diem van chinh xac)"
+    end
+```
+

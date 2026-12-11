@@ -23,3 +23,4 @@ description: Mở rộng menu-service (:8081) với nhóm tùy chọn, xóa mề
 - JUnit test (option validation, soft delete + recreate cùng tên, chặn `.svg`, gợi ý tạo món) xanh.
 - `mvn clean verify` xanh, `docker compose up -d --build` đủ `healthy`, kịch bản `409` Lab 1–4 vẫn đạt.
 - Đã cập nhật `docs/thiet-ke/nhat-ky.md` và commit.
+

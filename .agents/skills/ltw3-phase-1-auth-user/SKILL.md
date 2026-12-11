@@ -25,3 +25,4 @@ description: Xây dựng auth-service (:8085, JWT + BCrypt, 4 role) và mở r�
 - JUnit test (phân quyền, đăng nhập SĐT/email, khóa tài khoản thu hồi token, xóa mềm + tạo lại SĐT) xanh.
 - `mvn clean verify` ở `coffee-qr-order/` xanh, `docker compose up -d --build` lên đủ `healthy`, 8 kịch bản Postman Lab 1–4 vẫn đạt.
 - Đã cập nhật `docs/thiet-ke/nhat-ky.md` và commit trên `feature/align-with-laptrinhungdung`.
+

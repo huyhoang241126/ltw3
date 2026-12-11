@@ -14,7 +14,8 @@ description: Mở rộng order-service (:8082) đặt đơn trả trước + sna
 ## Phạm vi thực hiện
 - Mở rộng `coffee-qr-order/order-service` (cổng `8082`, `order_db` + Redis):
   - Giữ nguyên 100% tương thích `POST /orders` và `GET /orders/**` của Lab 1–4 (tự chọn default options `+0đ`, phát `order.created` ngay).
-  - Triển khai `POST /api/customer/orders`: Feign sang `menu-service` (kiểm tra `available`, `min_select`/`max_select`, tự tính giá + phụ phí), Feign sang `table-service` (nếu `DINE_IN`), Feign sang `loyalty-service` (kiểm tra & giữ voucher `RESERVED`, xử lý `free_item` cả 2 nhánh kể cả nâng Size/Topping và đơn `0đ`), gộp dòng trùng `productId + optionIds + note`, chụp snapshot bất biến `order_items` & `order_item_options`.
+  - Triển khai `POST /api/customer/orders`: gắn `table_session_id` (`B13.2` `L-F3`) cho đơn `DINE_IN`, Feign sang `menu-service` (kiểm tra `available`, `min_select`/`max_select`, tự tính giá + phụ phí), Feign sang `table-service`, Feign sang `loyalty-service` (kiểm tra & giữ voucher `RESERVED`, xử lý `free_item` cả 2 nhánh kể cả nâng Size/Topping và đơn `0đ`), gộp dòng trùng `productId + optionIds + note`, chụp snapshot bất biến `order_items` & `order_item_options`, thêm endpoint lọc đơn theo `table_session_id` (không join chéo DB).
+  - **Cuối Phase 5 (`B13.3` `L-F1`):** triển khai POS bán tại quầy bản tối thiểu `POST /api/admin/pos/orders` theo `createCounterPosOrder` gốc (tiền mặt/VietQR, `client_request_id` chống gửi đúp, đổi điểm tối đa 50% kiểu **bù trừ**: trừ điểm ở `loyalty-service` trước → lưu đơn sau → lỗi thì gọi bù trừ hoàn điểm).
   - Scheduler `@Scheduled(cron = "0 * * * * *")` `orders:expire-unpaid` (VietQR 10 phút, tiền mặt 60 phút): khóa bi quan kiểm tra lại trạng thái và `transfer_claimed_at == null`, hủy đơn + phát `order.cancelled`.
   - Tiêu thụ `payment.completed`, `payment.failed`, `payment.refunded`, `kitchen.ticket.status-changed` / `order.status_changed` idempotent qua `processed_events`.
 - Tạo module mới `coffee-qr-order/payment-service` (cổng `8086`, `payment_db`):
@@ -26,3 +27,4 @@ description: Mở rộng order-service (:8082) đặt đơn trả trước + sna
 - JUnit test đầy đủ: tự tính tiền, gộp dòng, 3 loại voucher + `free_item` nâng Size/Topping, đơn `0đ`, hết hạn `expire-unpaid` & chống race, hoàn tiền không âm, idempotency sự kiện.
 - `mvn clean verify` xanh, `docker compose up -d --build` đủ `healthy`, 8 kịch bản Lab 1–4 vẫn đạt.
 - Đã cập nhật `docs/thiet-ke/nhat-ky.md` và commit.
+

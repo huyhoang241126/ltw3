@@ -23,3 +23,4 @@ description: Cấu hình api-gateway (:8080), config-server và Redis cho route 
 ## Xong khi
 - Test tích hợp Gateway (401 thiếu token, 403 sai role, 403 token đã blacklist, 429 rate limit, `/internal/**` bị chặn, CORS preflight, SSE stream giữ kết nối) xanh.
 - `mvn clean verify` xanh, `docker compose up -d --build` đủ `healthy`, cập nhật `nhat-ky.md` và commit.
+

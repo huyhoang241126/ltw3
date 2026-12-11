@@ -114,13 +114,15 @@
 | Method & Path | Request / Query | Response & Hành vi |
 |---|---|---|
 | `GET /kitchen/stream` | `?token=<jwt>` | `text/event-stream`: đẩy sự kiện `ticket.created`, `payment.transfer_claimed`, `ticket.updated` |
-| `GET /kitchen/feed` & `GET /api/admin/barista/feed` | `?date=YYYY-MM-DD` | `{ "waitingPayment": [...], "pending": [...], "preparing": [...], "served": [...], "cancelled": [...], "serverTime": "..." }` |
+| `GET /kitchen/feed` & `GET /api/admin/barista/feed` | `?date=YYYY-MM-DD` | Kanban 3 cột `{ "waitingPayment": [...], "pending": [...], "preparing": [...] }` + `"served": [...]` (10 đơn vừa lên món hôm nay ở bảng dưới), `"cancelled": [...]`, `"serverTime"` |
+| `POST /api/admin/pos/orders` | `{ "orderType": "DINE_IN"\|"TAKEAWAY", "tableId"?, "customerId"?, "items": [...], "pointsRedeemed"?: 0, "paymentMethod": "CASH"\|"VIETQR", "amountReceived"?, "clientRequestId" }` | **(`L-F1`, cuối Phase 5)** POS tại quầy cho `STAFF`/`ADMIN`. Chống gửi đúp theo `clientRequestId`, đổi điểm tối đa 50% bằng cơ chế bù trừ (`redeem` trước → lưu đơn → lỗi thì hoàn điểm) |
 | `POST /api/admin/barista/orders/{orderId}/confirm-payment` | `{ "method"?: "VIETQR"\|"CASH", "amountReceived"?: 100000 }` | Đánh dấu `PAID`, tính `changeAmount` nếu tiền mặt, phát `payment.completed` → chuyển cột *Chờ pha chế* và cộng điểm Loyalty |
 | `POST /api/admin/barista/orders/{orderId}/start` | — | Chuyển `PENDING → PREPARING`, phát `order.status_changed` |
 | `POST /api/admin/barista/orders/{orderId}/serve` | — | Chuyển `PREPARING → SERVED`, phát `order.status_changed` |
 | `POST /api/admin/barista/orders/{orderId}/cancel` | `{ "reason": "..." }` | Chỉ hủy đơn `UNPAID`, phát `order.cancelled` (`409` nếu đã `PAID`) |
 | `POST /api/admin/barista/orders/{orderId}/refund` | `{ "reason": "..." }` | Chỉ hoàn tiền đơn `PAID` chưa từng hoàn (`409` nếu hoàn rồi), phát `payment.refunded` để thu hồi điểm không âm & trả voucher |
-| `GET/POST/PUT/DELETE /api/admin/tables/**` | `{ "code", "seats", "qrSecret"? }` | Quản lý bàn |
+| `GET/POST/PUT/DELETE /api/admin/tables/**` | `{ "code", "seats", "qrSecret"? }` | Quản lý bàn (trả kèm `occupiedAt` và `activeSessionId` cho `L-F3`; không join chéo DB) |
+| `GET /api/admin/orders?tableSessionId=...` | Query `tableSessionId` | **(`L-F3`)** Lấy danh sách đơn đang gọi và chi tiết món/tùy chọn trong phiên bàn hiện tại từ `order-service` |
 | `POST /api/admin/tables/{id}/regenerate-qr` | — | Sinh `qr_secret`/`qr_token` mới, vô hiệu hóa mã QR cũ |
 | `POST /api/admin/tables/{id}/release` | — | Trả bàn về `EMPTY` và đóng phiên `ACTIVE` (`409` nếu bàn đang còn đơn `UNPAID/PENDING/PREPARING` chưa xong) |
 | `GET/POST /api/admin/reservations`, `PUT /api/admin/reservations/{id}/status` | `{ "tableId", "customerName", "phone", "partySize", "reservedAt", "note" }` | Quản lý đặt bàn (`CONFIRMED`, `CANCELLED`, `COMPLETED`) |
@@ -143,7 +145,7 @@
   - `GET /api/admin/customers/{id}/points` (sổ cái điểm), `POST /api/admin/customers/{id}/points/adjust` (`{ "points", "note" }`, `note` bắt buộc `>= 3` ký tự).
   - `GET/PUT /api/admin/loyalty/settings`.
   - `GET/POST/PUT /api/admin/users/**`, `PATCH /api/admin/users/{id}/toggle-lock` (`ADMIN`, `STAFF`, `KITCHEN`).
-- **Đơn hàng & Dữ liệu In:** `GET /api/admin/orders` (`?date=&status=&paymentStatus=&q=`), `GET /api/admin/orders/{id}`, `GET /api/admin/orders/{id}/print-data` (trả cấu trúc đầy đủ cho bill 80mm & từng tem ly 50x30mm).
+- **Đơn hàng & Dữ liệu In:** `GET /api/admin/orders` (`?date=&status=&paymentStatus=&tableSessionId=&q=`), `GET /api/admin/orders/{id}`, `GET /api/admin/orders/{id}/print-data` (trả cấu trúc đầy đủ cho bill 80mm & từng tem ly 50x30mm). Ghi chú: trang thực đơn quầy `/menu` (`L-F2`, Phase 8b) dùng trực tiếp `GET /products` công khai, không tạo endpoint backend mới.
 
 ---
 
@@ -155,6 +157,7 @@
 | `auth-service` | `POST /internal/auth/accounts/sync`, `POST /internal/auth/users/{customerId}/revoke` | `user-service` | Đồng bộ hoặc thu hồi token khi Admin khóa/xóa mềm khách |
 | `menu-service` | `GET /internal/menu/products/{id}`, `POST /internal/menu/products/quote` | `order-service`, `loyalty-service` | Đọc giá gốc, trạng thái `available` (cả bản đã xóa mềm khi in lại), kiểm tra danh sách tùy chọn |
 | `table-service` | `GET /internal/tables/{id}` | `order-service` | Xác minh bàn & phiên `ACTIVE` khi đặt `DINE_IN` |
-| `loyalty-service` | `POST /internal/loyalty/vouchers/quote-and-reserve`, `POST /internal/loyalty/vouchers/release` | `order-service` | Kiểm tra `minOrder`, tính giảm giá 3 loại voucher (`FIXED/PERCENT/FREE_ITEM`) và khóa trạng thái `RESERVED` |
+| `loyalty-service` | `POST /internal/loyalty/vouchers/quote-and-reserve`, `POST /internal/loyalty/vouchers/release`, `POST /internal/loyalty/points/redeem`, `POST /internal/loyalty/points/compensate` | `order-service` | Giữ/nhả voucher `RESERVED`; trừ điểm trước (tối đa 50%, khóa bi quan, idempotent) và bù trừ hoàn điểm khi tạo đơn POS `L-F1` thất bại |
 | `user-service` | `GET /internal/users/customers/{id}`, `GET /internal/users/customers/birthdays` | `order-service`, `loyalty-service` | Lấy tên/SĐT khách khi đặt đơn; quét danh sách sinh nhật ngày hôm nay (gồm 29/02 ở năm thường) |
 | `order-service` | `GET /internal/orders/{id}` | `payment-service` | Kiểm tra `totalAmount`, `orderCode`, trạng thái đơn trước khi tạo QR hoặc thu tiền |
+

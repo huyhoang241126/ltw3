@@ -55,7 +55,7 @@ Cổng 8085–8087 là đề xuất; nếu `00-quyet-dinh.md` hoặc `sql/*.sql`
 
 **`menu_db`**: `categories(id, name, sort_order, deleted_at, active_key)`; `products(id, category_id, name, description, price, image_path, available, deleted_at, active_key)`; `option_groups(id, product_id, name, type single|multi, required, min_select, max_select, sort_order)`; `options(id, option_group_id, name, extra_price, is_default, available, sort_order)`. Giữ nguyên `available` của `products` (kịch bản `409`).
 
-**`order_db`**: `orders(id, user_id, customer_name, table_id?, service_type DINE_IN|TAKEAWAY, subtotal, discount_amount, total_amount, voucher_code?, customer_voucher_id?, payment_method VIETQR|CASH, payment_status UNPAID|PAID|REFUNDED, status UNPAID|PENDING|PREPARING|SERVED|CANCELLED, transfer_claimed_at?, expires_at, paid_at?, refunded_at?, note, created_at)`; `order_items(id, order_id, product_id, product_name, unit_price, options_total, quantity, line_total, note, is_free_item)`; `order_item_options(id, order_item_id, group_name, option_name, extra_price)`; `processed_events` nếu order-service tiêu thụ sự kiện.
+**`order_db`**: `orders(id, user_id, customer_name, table_id?, table_session_id?, client_request_id?, service_type DINE_IN|TAKEAWAY, subtotal, discount_amount, points_redeemed, total_amount, voucher_code?, customer_voucher_id?, payment_method VIETQR|CASH|VOUCHER, payment_status UNPAID|PAID|REFUNDED, status UNPAID|PENDING|PREPARING|SERVED|CANCELLED, transfer_claimed_at?, expires_at, paid_at?, refunded_at?, note, created_at)`; `order_items(id, order_id, product_id, product_name, unit_price, options_total, quantity, line_total, note, is_free_item)`; `order_item_options(id, order_item_id, group_name, option_name, extra_price)`; `processed_events` nếu order-service tiêu thụ sự kiện.
 
 **`payment_db`**: `payments(id, order_id UNIQUE, method, status, amount, transfer_content, qr_payload_or_url, claimed_at?, confirmed_by?, confirmed_at?, refunded_at?)`; `bank_settings(bank_code, account_no, account_name, qr_template, demo_auto_approve)`; `processed_events`.
 
@@ -65,7 +65,7 @@ Cổng 8085–8087 là đề xuất; nếu `00-quyet-dinh.md` hoặc `sql/*.sql`
 
 **`auth_db`** (tái sử dụng `sql/auth_db.sql`): tài khoản đăng nhập cho staff/admin (email) và khách (SĐT), `password_hash` (BCrypt), `role`, `locked`; bảng refresh/blacklist nếu cần.
 
-**`table_db`**: giữ `tables`, `table_sessions`; thêm `qr_token` (thay hoặc đổi tên `qr_secret`, hỗ trợ tái tạo), `status EMPTY|OCCUPIED|RESERVED`; `reservations(id, table_id, customer_name, phone, reserved_at, party_size, status, note)`.
+**`table_db`**: giữ `tables`, `table_sessions`; thêm `qr_token` (thay hoặc đổi tên `qr_secret`, hỗ trợ tái tạo), `occupied_at`, `status EMPTY|OCCUPIED|RESERVED`; `reservations(id, table_id, customer_name, phone, reserved_at, party_size, status, note)`.
 
 **`kitchen_db`**: giữ `kitchen_tickets`, `kitchen_ticket_items`, `processed_events`; thêm `service_type`, `table_code`, `transfer_claimed`, `payment_status`, và `kitchen_ticket_item_options` (snapshot để in bill và tem).
 
@@ -96,7 +96,7 @@ UNPAID ──(khách hủy / quá hạn)──► CANCELLED
 PENDING|PREPARING|SERVED + PAID ──(hoàn tiền nội bộ)──► payment_status = REFUNDED
 ```
 
-- Cột Kanban: **Chờ thanh toán → Chờ pha chế → Đang pha chế → Hoàn tất**.
+- Bố cục màn Barista (theo code gốc `barista/index.blade.php` — L5): **Kanban 3 cột** (**1. Chờ thu tiền (VietQR / Tiền mặt)** → **2. Chờ pha chế (Đã thu tiền)** → **3. Đang pha chế**); các đơn đã lên món (`SERVED`) hiển thị ở bảng phía dưới **Đơn vừa lên món hôm nay (10 đơn gần nhất)** kèm thao tác in ấn / hoàn tiền.
 - Hạn thanh toán: **VietQR 10 phút, tiền mặt tại quầy 60 phút** (cấu hình qua `config-server`).
 - Khách bấm "Tôi đã chuyển khoản": đặt `transfer_claimed_at`, **không** đổi sang `PAID`; chỉ nhân viên xác nhận mới chuyển `PENDING`.
 - Phiếu bếp cũ dùng `NEW/CONFIRMED/PREPARING/READY/CANCELLED`. Map: `NEW`/`CONFIRMED` → `PENDING`, `READY` → `SERVED`. Có thể tạm chấp nhận giá trị cũ ở `PUT /kitchen/tickets/{id}/status` để không vỡ Postman, rồi cập nhật collection.
@@ -152,7 +152,7 @@ frontend/src/
 
 **Khu Khách `/c/*`** (tái hiện 12/13 màn hình mobile, bỏ `ServerConfigScreen`): Đăng nhập, Đăng ký (nút điền nhanh tài khoản test ở dev), Trang chủ thành viên (điểm, hạng Đồng/Bạc/Vàng, thanh tiến độ lên hạng, số voucher, nút Quét QR bàn, món Best-seller), Quét QR bàn (camera qua `html5-qrcode` hoặc `@zxing/browser`, hoặc chọn bàn nhanh) và chuyển **Tại bàn / Mang đi**, Thực đơn (lọc danh mục, tìm kiếm, modal chọn món với nhóm tùy chọn động, ghi chú cho Barista, tự tính đơn giá realtime), Giỏ hàng (gộp dòng, áp voucher, chọn VietQR hoặc Tiền mặt), Thanh toán VietQR (mã QR, sao chép số tiền và nội dung, đồng hồ đếm ngược, nút "Tôi đã chuyển khoản"), Đơn của tôi / Chi tiết đơn (tiến trình 4 bước, SSE hoặc polling, hủy đơn khi chưa thanh toán), Kho voucher và đổi điểm, Lịch sử điểm, Hồ sơ (họ tên, ngày sinh, chế độ sáng/tối).
 
-**Khu Pha chế `/project/barista`**: Kanban 4 cột, âm báo khi có đơn mới hoặc khi khách báo đã CK (nhãn cam "Khách báo đã CK"), nút một chạm: *Đã nhận tiền*, *Bắt đầu pha chế*, *Đã lên món*, *Hủy đơn*, *Hoàn tiền*. In: `/project/orders/:id/print` (**khổ 80mm**: tên món, bộ tùy chọn kèm phụ phí, ghi chú in đậm, giảm giá voucher, thanh toán) và `/project/orders/:id/labels` (**tem 50x30mm**, một tem mỗi ly). Dùng CSS `@page { size: 80mm auto; margin: 0 }` và `@page { size: 50mm 30mm; margin: 0 }`, kèm `window.print()`. `/project/tables`: sơ đồ bàn, in QR từng bàn (`/qr-print`) và tất cả bàn (`/qr-print-all`), tái tạo QR, trả bàn, đặt bàn.
+**Khu Pha chế `/project/barista`**: Kanban 3 cột theo code gốc (**1. Chờ thu tiền (VietQR / Tiền mặt)** → **2. Chờ pha chế (Đã thu tiền)** → **3. Đang pha chế**) kèm bảng phía dưới **Đơn vừa lên món hôm nay (10 đơn gần nhất)**, âm báo khi có đơn mới hoặc khi khách báo đã CK (nhãn cam "Khách báo đã CK"), nút một chạm: *Đã nhận tiền*, *Bắt đầu pha chế*, *Đã lên món*, *Hủy đơn*, *Hoàn tiền*. In: `/project/orders/:id/print` (**khổ 80mm**: tên món, bộ tùy chọn kèm phụ phí, ghi chú in đậm, giảm giá voucher, thanh toán) và `/project/orders/:id/labels` (**tem 50x30mm**, một tem mỗi ly). Dùng CSS `@page { size: 80mm auto; margin: 0 }` và `@page { size: 50mm 30mm; margin: 0 }`, kèm `window.print()`. `/project/tables`: sơ đồ bàn, xem đơn đang gọi & thời gian chờ trong phiên hiện tại (`B13.2`), in QR từng bàn (`/qr-print`) và tất cả bàn (`/qr-print-all`), tái tạo QR, trả bàn, đặt bàn. Khu vận hành bổ sung thực đơn công khai `/menu` in A4 (`B13.1`, chỉ Frontend Phase 8b) và POS bán tại quầy tối thiểu `/project/pos` (`B13.3`).
 
 **Khu Admin `/project/*`**: Dashboard (doanh thu, số đơn, số khách, top món bán chạy), Sản phẩm (CRUD, upload ảnh, gạt Còn/Hết hàng, nhóm tùy chọn và lựa chọn con ngay trang Sửa món, gợi ý tạo món thông minh), Danh mục, Voucher, Cấu hình ngân hàng VietQR (**Live Preview QR** + công tắc Chế độ Demo tự động duyệt), Khách hàng (thêm/sửa/khóa, sổ cái điểm, điều chỉnh điểm, cấu hình hạng), Nhân sự (admin/staff, khóa/mở), Lịch sử đơn, Thùng rác (khôi phục / xóa vĩnh viễn cho Sản phẩm, Danh mục, Voucher, Khách hàng).
 
@@ -184,7 +184,10 @@ frontend/src/
 
 ## B11. Kiểm thử bắt buộc
 
-- Port các **hành vi** trong `laptrinhungdung/backend-admin/tests/` sang JUnit 5 + Mockito / Spring Boot Test (H2). README gốc ghi 63 test / 1456 assertion; mục tiêu là độ phủ hành vi tương đương cho phần nghiệp vụ: loyalty, tạo đơn trả trước, voucher 3 loại, snapshot giá, hoàn tiền, hết hạn đơn, xóa mềm + `active_key`, upload ảnh, phân quyền.
+- Port các **hành vi** trong `laptrinhungdung/backend-admin/tests/` sang JUnit 5 + Mockito / Spring Boot Test (H2). Code gốc thực tế có **17 file / 79 test methods** (README gốc ghi cũ 63 test / 1456 assertion). Trừ 7 test không triển khai ở backend:
+  - **5 test** trong `PublicCounterMenuTest` (vì `L-F2` `/menu` chỉ làm ở Frontend Phase 8b dùng `GET /products`);
+  - **2 test** trong `CoffeePosApiTest` (route `fitlife` cũ đã xóa của Laravel và luồng POS v1 mở bàn rỗng / chuyển bàn trong `OrderService` bị bỏ, thay bằng POS `createCounterPosOrder` ở `B13.3`).
+- Còn lại **72 test hành vi thực tế** (trong đó 4 test `WebUiSmokeTest` của Blade SSR chuyển sang test phân quyền JWT `401/403` cho các route `/api/admin/*`) cần phủ tương đương: loyalty, đặt đơn trả trước, voucher 3 loại, snapshot giá, hoàn tiền, hết hạn đơn, xóa mềm + `active_key`, upload ảnh, gợi ý tạo món, đơn phiên bàn (`B13.2`), POS tối thiểu & đổi điểm bù trừ (`B13.3`), phân quyền.
 - Test tích hợp cho luồng sự kiện (`order.created` → `payment.completed` → cộng điểm), có kiểm tra idempotent khi gửi trùng `eventId`.
 - Chạy: `mvn clean verify` ở `coffee-qr-order/`; `npm run lint && npm run build` ở `frontend/`.
 
@@ -202,6 +205,28 @@ frontend/src/
 10. Admin (`admin@coffee.test`) xóa mềm một món, tạo lại món cùng tên thành công; hóa đơn cũ vẫn hiển thị tên món đã xóa.
 11. Để một đơn VietQR quá 10 phút → tự hủy, voucher được nhả.
 12. Tắt `kitchen-service`, đặt đơn vẫn `201`, bật lại thì phiếu bếp xuất hiện (giữ kịch bản Lab 3).
+
+## B13. Tính năng bổ sung từ code gốc `laptrinhungdung` (thứ tự `L-F2` → `L-F3` → `L-F1`)
+
+### B13.1. `L-F2` — Thực đơn công khai tại quầy `/menu` & In A4 (chỉ Frontend — Phase 8b)
+- Không tạo thêm controller/API backend mới; dùng trực tiếp `GET /products` qua Gateway.
+- Trang công khai `/menu` (React): ẩn danh mục rỗng/đã xóa mềm, gộp khung tùy chọn dùng chung khi các món cùng danh mục khớp tên + phụ phí và tách riêng phần khác biệt dưới từng món; hỗ trợ **In A4 / Xuất PDF** (`@page { size: A4; margin: 12mm }`, `window.print()`).
+
+### B13.2. `L-F3` — Xem đơn đang gọi & thời gian chờ trong phiên hiện tại trên thẻ bàn (Phase 3 + Phase 5 + Phase 8b)
+- `table-service` (`table_db`): giữ cột `occupied_at` trên bảng bàn (đặt mốc thời gian khi mở/có khách và xóa về `NULL` khi trả bàn).
+- `order-service` (`order_db`): thêm cột `table_session_id` trên bảng `orders` cho đơn `DINE_IN` và API đọc danh sách đơn theo `table_session_id`.
+- **Không join chéo DB:** dữ liệu bàn (`occupied_at`, `activeSessionId`) lấy từ `table-service`, danh sách đơn đang gọi và món/tùy chọn trong phiên lấy từ `order-service` (qua Feign hoặc Frontend gọi qua Gateway) để hiển thị số món đang chờ, thời gian chờ trên thẻ bàn và modal chi tiết tại `/project/tables`.
+
+### B13.3. `L-F1` — POS bán hàng tại quầy `/project/pos` bản tối thiểu (cuối Phase 5 + Frontend Phase 8b/8c)
+- Thực hiện **cuối Phase 5** (backend `order-service` + `loyalty-service`) và giao diện `/project/pos` ở Phase 8b/8c, bám `PrepaidOrderService::createCounterPosOrder` gốc:
+  - Chọn món + nhóm tùy chọn, `DINE_IN` (chọn bàn, gắn `table_session_id`) hoặc `TAKEAWAY`, tìm khách thành viên theo SĐT (không lộ số lượng voucher).
+  - Hỗ trợ `client_request_id` chống gửi đúp (khóa + idempotent theo `(staffId, clientRequestId)`; gửi lặp trả lại đúng đơn đã tạo).
+  - Thu **Tiền mặt** (nhập `amount_received`, tính tiền thừa, xác nhận `PAID` ngay) hoặc **VietQR** (hạn 10 phút), server tự tính giá + snapshot bất biến.
+  - Hỗ trợ **đổi điểm trực tiếp tại quầy tối đa 50%** tổng tiền món (`1 điểm = 1.000đ`, `maxDiscount = floor(subtotal * 50 / 100)`, `maxPoints = min(pointsBalance, floor(maxDiscount / 1000))`).
+  - **Thiết kế đổi điểm kiểu bù trừ (compensating action):**
+    1. Trước khi lưu đơn, `order-service` gọi Feign sang `loyalty-service` **trừ điểm trước** (`type = redeem`, `@Lock(PESSIMISTIC_WRITE)`, idempotent theo `client_request_id`).
+    2. Trừ điểm thành công mới lưu đơn (và xác nhận thanh toán).
+    3. Nếu lưu đơn hoặc xác nhận thanh toán gặp lỗi, `order-service` gọi bước **bù trừ hoàn điểm** sang `loyalty-service` để hoàn đúng số điểm vừa trừ, bảo đảm sổ cái `point_transactions` và số dư không âm, không lệch.
 
 ## Điểm chưa rõ: tự quyết theo mặc định, không dừng làm việc
 

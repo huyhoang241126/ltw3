@@ -24,3 +24,4 @@ description: Khảo sát chỉ đọc laptrinhungdung/ và ltw3/, lập bảng �
 - Xuất đủ 5 tài liệu trên trong `docs/thiet-ke/`, nhất quán kiến trúc 8 DB (`menu_db`, `order_db`, `user_db`, `kitchen_db`, `table_db`, `auth_db`, `payment_db`, `loyalty_db`) và 15 container.
 - Ghi rõ mọi điểm lệch README–code trong mục "Điểm lệch" của `05-anh-xa-laptrinhungdung.md` kèm đường dẫn file chứng minh.
 - Không có file nào trong `coffee-qr-order/` bị thay đổi; đã commit riêng nhánh `feature/align-with-laptrinhungdung`.
+

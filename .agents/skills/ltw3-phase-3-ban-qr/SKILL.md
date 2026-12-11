@@ -14,6 +14,7 @@ description: Mở rộng table-service (:8092) với qr_token, regenerate-qr, re
 ## Phạm vi thực hiện
 - Chỉnh sửa trong `coffee-qr-order/table-service` (cổng `8092`, `table_db`):
   - Giữ `B01..B03` + phiên `ACTIVE` ở `B01`, giữ API Lab 1–4 (`/tables`, `/tables/{id}/open-session`, `/tables/{id}/close-session`).
+  - Giữ và cập nhật cột `occupied_at` trên bàn khi mở/đóng phiên (`B13.2` `L-F3`), không join chéo DB sang `order_db`.
   - Hỗ trợ `qr_token` / `qr_secret`, `GET /api/customer/tables/verify-qr` (nhận cả URL query lẫn `COFFEE_QR|<token>`), `POST /api/admin/tables/{id}/regenerate-qr`, `POST /api/admin/tables/{id}/release`.
   - Bổ sung bảng & CRUD `reservations` (`CONFIRMED`, `CANCELLED`, `COMPLETED`), trạng thái bàn `EMPTY | OCCUPIED | RESERVED` (giữ tương thích alias `SERVING`).
   - Lắng nghe sự kiện từ `coffee.events` khi cần giải phóng/cập nhật trạng thái bàn an toàn (không trả nhầm bàn đang còn đơn mở).
@@ -22,3 +23,4 @@ description: Mở rộng table-service (:8092) với qr_token, regenerate-qr, re
 - JUnit test (`verify-qr`, `regenerate-qr`, `release` chặn bàn còn đơn mở, `reservations`) xanh.
 - `mvn clean verify` xanh, `docker compose up -d --build` đủ `healthy`, kịch bản mở/đóng phiên bàn Lab 1–4 vẫn đạt.
 - Đã cập nhật `docs/thiet-ke/nhat-ky.md` và commit.
+

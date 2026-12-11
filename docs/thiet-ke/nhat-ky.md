@@ -24,9 +24,13 @@
   - [nhat-ky.md](file:///home/hoangclt/ltw3/docs/thiet-ke/nhat-ky.md)
 
 ### 1.3. Các quyết định kiến trúc đã chốt tại Phase 0
-1. **Quy hoạch cổng & 8 Database (khác với `00-quyet-dinh.md` mục 5 & 21):**
-   - `00-quyet-dinh.md` đề xuất 6 DB với cổng `8091..8096`, nhưng thực tế Lab 1–4 đang vận hành 5 DB ở `8081..8084, 8092`.
-   - Áp dụng đúng `06-dac-ta-dich.md` B2: giữ nguyên `8081` (`menu_db`), `8082` (`order_db`), `8083` (`user_db`), `8084` (`kitchen_db`), `8092` (`table_db`) để không phá 8 kịch bản Postman Lab 1–4; bổ sung 3 service mới là `auth-service:8085` (`auth_db`), `payment-service:8086` (`payment_db`), `loyalty-service:8087` (`loyalty_db`) + `redis:6379` (tổng 15 container).
+1. **Quyết định `L7` — Chốt 8 Database, dải cổng `8085–8087` và tách riêng `loyalty_db` (lệch `00-quyet-dinh.md` mục 5 & 21):**
+   - *Nội dung lệch:* `00-quyet-dinh.md` (mục 5 và mục 21) ban đầu thiết kế **6 DB** (`auth_db, table_db, menu_db, order_db, kitchen_db, payment_db`) với dải cổng **`8091..8096`** (nhằm tránh 8081, 8082 của Lab lẻ), chưa có `user_db` và `loyalty_db`.
+   - *Quyết định áp dụng:* Sử dụng **8 DB** trên PostgreSQL 16 (`menu_db, order_db, user_db, kitchen_db, table_db, auth_db, payment_db, loyalty_db`); giữ nguyên cổng hiện hữu của Lab 1–4 (`menu:8081`, `order:8082`, `user:8083`, `kitchen:8084`, `table:8092`) và cấp cổng **`8085` (`auth-service`)**, **`8086` (`payment-service`)**, **`8087` (`loyalty-service`)**.
+   - *Lý do:*
+     1. **Bảo toàn Lab 1–4 (Quy tắc 1 `AGENTS.md`):** Hệ thống Lab 1–4, `compose.yaml`, `config-repo/*.yml` và 8 kịch bản Postman đang chạy ổn định trên cổng `8081..8084, 8092` cùng `user_db` (`user id=1,2`). Đổi sang `8093..8095` hoặc bỏ `user_db` sẽ làm gãy cấu hình kiểm thử hiện tại, trong khi client luôn đi qua Gateway `:8080` và `lb://` trên Eureka.
+     2. **Cô lập miền Điểm thưởng & Voucher (`loyalty_db`):** Nghiệp vụ Loyalty gồm 5 bảng (`loyalty_accounts, point_transactions, vouchers, customer_vouchers, settings`), yêu cầu khóa bi quan `PESSIMISTIC_WRITE` cho mọi giao dịch điểm và scheduler sinh nhật chạy độc lập. Tách riêng `loyalty-service:8087` (`loyalty_db`) giúp giữ `user-service` thuần hồ sơ khách hàng và giữ đúng nguyên tắc *Database-per-Service*.
+     3. **Quy hoạch cổng liên tục, không xung đột:** Dải `8081..8087` gom gọn nhóm service nghiệp vụ mới (giữ `table:8092` đã cố định từ Lab 4), sạch và đồng bộ cho 15 container trên `coffee-net`.
 2. **Bảo toàn ID dữ liệu mẫu (Quy tắc 2 `AGENTS.md`):**
    - `user id=1` (Trần Đinh Huy Hoàng) gắn SĐT `0912345678`, hạng Bạc, 120 điểm; `user id=2` (Dương Hoàng Sơn) gắn SĐT `0901234567`, hạng Đồng, 50 điểm.
    - `product id=1..4` giữ nguyên (`id=4` Cold Brew Cam Vàng giữ `available=false` cho kịch bản `409`); các món mới từ `laptrinhungdung` bắt đầu từ `id >= 5`.
@@ -34,9 +38,11 @@
 3. **Tương thích `SoftDeletes` + `active_key` trên PostgreSQL 16 và H2 (`local`):**
    - Không dùng cột ảo MySQL `IF(deleted_at IS NULL, 1, NULL)` vì lỗi cú pháp trên PostgreSQL và H2; sử dụng `deleted_at TIMESTAMP NULL` + `active_key SMALLINT DEFAULT 1` + `UNIQUE(col, active_key)` (hoặc tách migration Postgres + kiểm tra trùng trong service cho H2).
 4. **Mục mở `M3` trong `00-quyet-dinh.md`:** Giữ nguyên ghi chú *"Bước 3 trong 6 bước thiết kế DB chưa có trong slide Bài giảng Chương 4 — chờ xác nhận giảng viên"* trong `02-er.md`, không tự bịa nội dung.
-5. **Điểm chờ người dùng quyết định trước khi sang Phase 1:**
-   - 3 tính năng có thật trong mã nguồn `../laptrinhungdung/` nhưng chưa nằm trong `06-dac-ta-dich.md` đã được ghi nhận vào Mục 8.1 của `05-anh-xa-laptrinhungdung.md` kèm file chứng minh:
-     - `L-F1`: POS bán hàng trực tiếp tại quầy (`/project/pos`)
-     - `L-F2`: Thực đơn công khai đặt tại quầy `/menu` (xem web & In A4 / Xuất PDF)
-     - `L-F3`: Xem đơn đang gọi & thời gian chờ trong phiên trên thẻ bàn (`/project/tables/{id}/current-orders`)
-   - Đang chờ xác nhận từ người dùng trước khi bổ sung vào `06-dac-ta-dich.md` (nếu duyệt) và chuyển sang Phase 1.
+5. **Chốt phạm vi bổ sung từ `laptrinhungdung` (`B13`, `L5`, `B11`):**
+   - Người dùng đã duyệt giữ cả 3 tính năng bổ sung vào `06-dac-ta-dich.md` (mục `B13`) theo thứ tự **`L-F2 → L-F3 → L-F1`**:
+     - `L-F2` (`/menu` + In A4): chỉ triển khai ở Frontend (Phase 8b), dùng `GET /products` sẵn có.
+     - `L-F3` (xem đơn đang gọi & thời gian chờ trong phiên bàn): `order-service` thêm `table_session_id` vào `orders`; `table-service` giữ `occupied_at`; tuyệt đối không join chéo DB.
+     - `L-F1` (`/project/pos` bản tối thiểu, cuối Phase 5): bám `createCounterPosOrder`, có `client_request_id` chống gửi đúp, đổi điểm tối đa 50% theo **cơ chế bù trừ** (trừ điểm ở `loyalty-service` trước, lưu đơn sau, lỗi thì hoàn điểm).
+   - Cập nhật `B5`/`B8` theo `L5` (**Kanban 3 cột** theo `barista/index.blade.php` + bảng dưới *Đơn vừa lên món hôm nay (10 đơn gần nhất)*).
+   - Cập nhật `B11` chốt **72 test hành vi** thực tế từ `backend-admin/tests/` (79 test gốc trừ 5 test backend `/menu` và 2 test route cũ `CoffeePosApiTest`), cộng test đổi điểm bù trừ POS và 8 kịch bản Lab 1–4.
+

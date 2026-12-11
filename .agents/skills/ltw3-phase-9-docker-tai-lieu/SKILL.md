@@ -22,3 +22,4 @@ description: Hoàn thiện Docker Compose (15 container, 8 DB), cập nhật Pos
 - `docker compose up -d --build` (không dùng `down -v`) tất cả 15 container lên `healthy`.
 - Chạy thành công **đủ 12 kịch bản B12** và **8 kịch bản Postman Lab 1–4**.
 - Đã commit hoàn chỉnh trên `feature/align-with-laptrinhungdung`.
+
