@@ -46,3 +46,22 @@
    - Cập nhật `B5`/`B8` theo `L5` (**Kanban 3 cột** theo `barista/index.blade.php` + bảng dưới *Đơn vừa lên món hôm nay (10 đơn gần nhất)*).
    - Cập nhật `B11` chốt **72 test hành vi** thực tế từ `backend-admin/tests/` (79 test gốc trừ 5 test backend `/menu` và 2 test route cũ `CoffeePosApiTest`), cộng test đổi điểm bù trừ POS và 8 kịch bản Lab 1–4.
 
+---
+
+## Mốc 2 — Hoàn thành Phase 1 (`ltw3-phase-1-auth-user`, `feature/align-with-laptrinhungdung`)
+
+- **Xây dựng `auth-service` (`:8085`, `auth_db` + Redis):**
+  - Tái dùng và mở rộng [auth_db.sql](file:///home/hoangclt/ltw3/coffee-qr-order/sql/auth_db.sql) (mở role `CUSTOMER`, thêm `customer_id`, `token_version`, `updated_at`, `deleted_at`, `active_key` và `UNIQUE(username, active_key)`).
+  - Ký JWT HS256 bằng `JWT_SECRET` từ `.env` (không đặt mặc định trong `application.yml`); hỗ trợ đăng nhập nhân sự theo email (`/api/auth/login`), khách theo SĐT (`/api/customer/register|login|logout|profile`), quản trị nhân sự (`/api/admin/users/**`, chỉ `ADMIN`), endpoint nội bộ `/internal/auth/guest-token`, `/internal/auth/users/{customerId}/revoke`, `/internal/auth/accounts/sync`.
+  - Đăng ký khách thực hiện bù trừ: tạo hồ sơ ở `user-service` trước → tạo tài khoản `auth_db` → lỗi thì gọi xóa bù trừ `/internal/users/customers/{id}/compensate`.
+  - Danh sách đen `TokenBlacklist`: dùng Redis (`auth:blacklist:{jti}`, `auth:revoked-user:{accountId}`) trong Docker và `InMemoryTokenBlacklist` ở profile `local`/H2.
+  - Seed tài khoản dev idempotent qua biến môi trường (`SEED_DEV_ACCOUNTS=true`, mật khẩu đọc từ `.env`).
+- **Mở rộng `user-service` (`:8083`, `user_db`):**
+  - Bổ sung bảng `customers` (`@SQLDelete` + `@SQLRestriction("deleted_at IS NULL")`, `UNIQUE(phone, active_key)` chạy được trên cả PostgreSQL 16 và H2).
+  - Giữ nguyên hợp đồng `GET/POST /users` và `GET /users/{id}` của Lab 1–4; `UserDataSeeder` sao chép idempotent từ bảng `users` cũ sang `customers` (giữ nguyên ID, reset sequence, không xóa bảng `users` cũ) và đồng bộ 2 SĐT mẫu theo B9 (`id=1`: `0912345678`, `id=2`: `0901234567`).
+  - Bảo vệ `/api/admin/customers/**` bằng JWT (`ADMIN` toàn quyền, `STAFF` chỉ `GET`); khóa/xóa mềm gọi thu hồi token sang `auth-service`; force-delete kiểm tra đơn liên quan qua `CustomerReferenceChecker` → `order-service` theo cơ chế fail-closed (`409` nếu còn đơn, `503` nếu `order-service` không phản hồi; Phase 4 sẽ bổ sung kiểm tra điểm/voucher).
+- **Hạ tầng & Ghi chú vận hành:**
+  - Bổ sung `redis` và `auth-service` vào [compose.yaml](file:///home/hoangclt/ltw3/coffee-qr-order/compose.yaml) (tổng 13 container `healthy`); mở tạm `127.0.0.1:8085:8085` chỉ trên loopback để test Phase 1 (sẽ gỡ publish khi đưa qua API Gateway ở Phase 7).
+  - Cập nhật [init-databases.sql](file:///home/hoangclt/ltw3/coffee-qr-order/docker/postgres/init-databases.sql) thêm `auth_db`; trên volume `pg_data` sẵn có đã chạy `CREATE DATABASE auth_db;` một lần (không dùng `docker compose down -v`).
+  - Ghi nhận điểm lệch nhỏ: sai mật khẩu trả `401` ProblemDetail (thay vì `422` ở Laravel gốc) để nhất quán `00-quyet-dinh.md`; giữ `ddl-auto: update` theo thực tế các service Lab 1–4.
+

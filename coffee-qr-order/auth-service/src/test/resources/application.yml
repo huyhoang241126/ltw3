@@ -1,0 +1,30 @@
+spring:
+  application:
+    name: auth-service
+  datasource:
+    url: jdbc:h2:mem:auth_test;DB_CLOSE_DELAY=-1
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+
+app:
+  jwt:
+    # Khóa chỉ dùng cho test, không dùng ở bất kỳ môi trường thật nào
+    secret: test-only-secret-test-only-secret-0123456789
+    staff-ttl-minutes: 480
+    customer-ttl-minutes: 240
+  blacklist:
+    type: memory
+  seed:
+    dev-accounts: true
+    admin-password: AdminTest#1
+    staff-password: StaffTest#1
+    customer-password: CustTest#1
+
+eureka:
+  client:
+    enabled: false
+

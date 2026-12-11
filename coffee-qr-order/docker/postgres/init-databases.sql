@@ -3,4 +3,4 @@ CREATE DATABASE order_db;
 CREATE DATABASE user_db;
 CREATE DATABASE table_db;
 CREATE DATABASE kitchen_db;
-
+CREATE DATABASE auth_db;
