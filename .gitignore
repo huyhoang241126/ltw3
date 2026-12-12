@@ -1,0 +1,8 @@
+# Environment secrets (giữ lại .env.example)
+.env
+.env.*
+!.env.example
+
+# Maven build outputs
+target/
+

@@ -235,7 +235,7 @@ ltw3/
    ```
 
 3. **Build image và khởi chạy 10 container:**
-   ```zsh
+   ```zshz
    docker compose up -d --build
    docker compose ps
    ```
